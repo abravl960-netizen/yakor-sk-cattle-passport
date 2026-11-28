@@ -1,3 +1,35 @@
+import streamlit as st
+import pandas as pd
+from datetime import date, timedelta
+from io import BytesIO
+from supabase import create_client
+
+st.set_page_config(page_title="Паспорт КРС | Якорь СК", page_icon="🐄", layout="wide")
+st.markdown("""<style>
+.block-container{padding-top:1.2rem;padding-bottom:2rem}
+[data-testid="stMetric"]{background:linear-gradient(135deg,#e4f3e9,#fff);padding:14px;border-radius:14px;border:1px solid #b9d8c5}
+[data-testid="stMetricValue"]{color:#14532d !important;font-weight:800 !important}
+[data-testid="stMetricLabel"]{color:#1f2937 !important;font-weight:600 !important}
+</style>""", unsafe_allow_html=True)
+
+@st.cache_resource
+def get_client():
+    return create_client(st.secrets["supabase"]["url"], st.secrets["supabase"]["key"])
+try:
+    sb=get_client()
+except Exception:
+    st.error("Не настроено подключение к облачной базе. Проверьте Secrets в Streamlit.")
+    st.stop()
+
+def fetch(table):
+    return sb.table(table).select("*").execute().data
+
+def save_animal(data):
+    sb.table("animals").upsert(data,on_conflict="tag").execute()
+
+def save_work_for_tags(tags,payload):
+    sb.table("works").insert([{"tag":t,**payload} for t in tags]).execute()
+
 def save_milk(tag,record_date,morning,evening,notes):
     payload={"tag":tag,"record_date":str(record_date),"morning":float(morning),"evening":float(evening),"notes":notes}
     sb.table("milk_records").upsert(payload,on_conflict="tag,record_date").execute()
@@ -158,3 +190,34 @@ elif page=="Импорт Excel":
     st.write("Загрузите .xlsx, .xls или .csv. Система предложит сопоставить столбцы.")
     file=st.file_uploader("Выберите файл",type=["xlsx","xls","csv"])
     if file:
+        try:
+            df=pd.read_csv(file,dtype=str,keep_default_na=False) if file.name.lower().endswith(".csv") else pd.read_excel(file,dtype=str).fillna("")
+            st.write("Предварительный просмотр:",df.head(10)); cols=["—"]+list(df.columns)
+            tag_col=st.selectbox("Столбец с номером животного *",cols); owner_col=st.selectbox("Столбец ФИО сотрудников",cols); prof_col=st.selectbox("Столбец профессий",cols); breed_col=st.selectbox("Столбец породы",cols); sex_col=st.selectbox("Столбец пола",cols); birth_col=st.selectbox("Столбец даты рождения",cols); notes_col=st.selectbox("Столбец примечания",cols)
+            if st.button("Импортировать данные",type="primary"):
+                if tag_col=="—": st.error("Выберите столбец с номером животного.")
+                else:
+                    added=skipped=0
+                    for _,r in df.iterrows():
+                        tag=str(r[tag_col]).strip()
+                        if not tag: skipped+=1; continue
+                        val=lambda col: "" if col=="—" else str(r[col]).strip()
+                        try: save_animal({"tag":tag,"owner_name":val(owner_col),"profession":val(prof_col),"breed":val(breed_col),"sex":val(sex_col),"birth_date":val(birth_col),"notes":val(notes_col)}); added+=1
+                        except Exception: skipped+=1
+                    st.success(f"Импорт завершён! Сохранено/обновлено: {added}. Пропущено: {skipped}.")
+        except Exception as e: st.error(f"Не удалось прочитать файл: {e}")
+
+elif page=="Экспорт Excel":
+    st.subheader("📤 Экспорт в Excel")
+    st.write("Скачивайте реестр, журнал работ, молоко и сводный файл.")
+    sheets={"Реестр":animals,"Работы":works}
+    if not milk.empty:
+        exportmilk=milk.copy(); exportmilk["record_date"]=exportmilk["record_date"].dt.strftime("%Y-%m-%d"); sheets["Молоко"]=exportmilk
+    st.download_button("Скачать полный отчет Excel",excel_bytes(sheets),file_name="yakor_sk_report.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",type="primary")
+    st.download_button("Скачать реестр животных",excel_bytes({"Реестр":animals}),file_name="animals.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    st.download_button("Скачать журнал работ",excel_bytes({"Работы":works}),file_name="works.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    if not milk.empty:
+        exportmilk=milk.copy(); exportmilk["record_date"]=exportmilk["record_date"].dt.strftime("%Y-%m-%d")
+        st.download_button("Скачать журнал молока",excel_bytes({"Молоко":exportmilk}),file_name="milk.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+st.sidebar.markdown("---"); st.sidebar.caption("Облачная версия · Якорь СК")
