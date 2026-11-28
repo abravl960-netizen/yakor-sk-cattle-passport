@@ -67,7 +67,27 @@ st.markdown("""<style>
 
 .home-banner{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:30px 34px;border-radius:24px;margin:8px 0 22px;background:linear-gradient(110deg,rgba(12,36,59,.97),rgba(35,79,119,.9)),url('https://images.unsplash.com/photo-1516467508483-a7212febe31a?auto=format&fit=crop&w=1600&q=80');background-size:cover;background-position:center;color:white;min-height:170px;box-shadow:0 12px 30px rgba(16,43,70,.13)}
 .home-banner h2{color:#fff!important;font-size:1.75rem;margin:7px 0 10px}.home-banner p{color:#e4eef7!important;margin:0}.banner-eyebrow{font-size:.78rem;letter-spacing:.13em;font-weight:700;color:#bcd3e6}.anchor-mark{font-size:5.5rem;opacity:.7;padding:0 22px}.kpi-card{background:white;border:1px solid #dce6ef;border-radius:18px;padding:18px 20px;min-height:145px;box-shadow:0 5px 18px rgba(23,50,77,.05);margin-bottom:10px}.kpi-icon{font-size:1.5rem;margin-bottom:10px}.kpi-label{font-size:.72rem;letter-spacing:.08em;font-weight:750;color:#71859a!important}.kpi-value{font-size:1.8rem;font-weight:800;color:#173b5d!important;margin-top:7px}.panel-title{font-size:1.12rem;font-weight:800;color:#173b5d;margin:12px 0}.dashboard-panel{background:white;border:1px solid #dce6ef;border-radius:18px;padding:18px 20px;margin:6px 0 12px;box-shadow:0 4px 14px rgba(23,50,77,.04)}.dashboard-panel h3{margin:0 0 8px;color:#173b5d!important}.dashboard-panel p{color:#536b82!important}.location-chip{display:inline-block;padding:6px 10px;background:#edf3f8;border-radius:999px;font-size:.8rem;color:#244f78!important;margin-bottom:10px}
-\n</style>""", unsafe_allow_html=True)
+\n
+/* V4 visual correction: image hero and high contrast form controls */
+.hero-card{background:linear-gradient(90deg,rgba(10,30,49,.96) 0%,rgba(18,53,82,.88) 55%,rgba(18,53,82,.48) 100%),url('https://images.unsplash.com/photo-1516467508483-a7212febe31a?auto=format&fit=crop&w=1800&q=85') center/cover!important;min-height:235px;padding:42px 44px!important;border-radius:26px!important;display:flex;flex-direction:column;justify-content:center;border:1px solid rgba(255,255,255,.12)}
+.hero-card h1{font-size:3rem!important;letter-spacing:.06em!important;text-shadow:0 2px 15px rgba(0,0,0,.25)}
+.hero-card p{max-width:760px!important;font-size:1.12rem!important}
+.hero-card:after{content:'⚓';right:4%;top:16px;font-size:8rem;opacity:.16}
+.home-banner{min-height:235px!important;padding:42px 44px!important;border:1px solid rgba(255,255,255,.12)}
+/* Inputs: prevent inherited transparent/light text and ensure placeholders remain legible */
+[data-testid='stMain'] input,[data-testid='stMain'] textarea,[data-testid='stMain'] [data-baseweb='input'] input,[data-testid='stMain'] [data-baseweb='textarea'] textarea{background-color:#fff!important;color:#172b40!important;-webkit-text-fill-color:#172b40!important;caret-color:#173b5d!important;border-color:#b9c9d8!important}
+[data-testid='stMain'] input::placeholder,[data-testid='stMain'] textarea::placeholder,[data-testid='stMain'] [data-baseweb='input'] input::placeholder,[data-testid='stMain'] [data-baseweb='textarea'] textarea::placeholder{color:#62778c!important;opacity:1!important;-webkit-text-fill-color:#62778c!important}
+[data-testid='stMain'] [data-baseweb='input'],[data-testid='stMain'] [data-baseweb='textarea']{background:#fff!important}
+[data-testid='stMain'] [data-baseweb='select'] div{color:#172b40!important}
+[data-testid='stMain'] [data-testid='stForm']{background:#fff!important;border:1px solid #d9e3ec!important;border-radius:18px!important;padding:18px!important}
+[data-testid='stMain'] [data-testid='stForm'] label{color:#263c52!important}
+[data-testid='stMain'] [data-testid='stFormSubmitButton'] button{background:#173b5d!important;color:#fff!important;border:0!important}
+[data-testid='stMain'] button[kind='primary']{background:#173b5d!important;color:#fff!important}
+[data-testid='stMain'] button[kind='secondary']{background:#fff!important;color:#173b5d!important;border:1px solid #c7d5e2!important}
+[data-testid='stMain'] [data-testid='stAlert']{border-radius:12px}
+[data-testid='stSidebar'] [data-testid='stButton'] button{background:#fff!important;color:#173b5d!important}
+
+</style>""", unsafe_allow_html=True)
 
 def make_client():
     return create_client(st.secrets["supabase"]["url"], st.secrets["supabase"]["key"])
