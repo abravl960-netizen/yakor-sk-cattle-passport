@@ -25,7 +25,49 @@ st.markdown("""<style>
 .info-card h3{margin-top:0;color:#173b5d}
 .kicker{letter-spacing:.12em;text-transform:uppercase;font-size:.78rem;font-weight:700;color:#bcd3e6}
 .section-head{color:#173b5d;font-weight:750}
-</style>""", unsafe_allow_html=True)
+
+/* High-contrast readability fixes */
+[data-testid="stAppViewContainer"], [data-testid="stMain"]{
+  color:#172b40!important;
+}
+[data-testid="stMain"] p,[data-testid="stMain"] li,
+[data-testid="stMain"] label,[data-testid="stMain"] span,
+[data-testid="stMain"] div:not([data-testid="stMetricValue"]){
+  color:inherit;
+}
+[data-testid="stMain"] h1,[data-testid="stMain"] h2,
+[data-testid="stMain"] h3,[data-testid="stMain"] h4{
+  color:#173b5d!important;
+}
+[data-testid="stMain"] [data-testid="stMarkdownContainer"] p,
+[data-testid="stMain"] [data-testid="stMarkdownContainer"] li{
+  color:#263c52!important;
+}
+[data-testid="stMain"] input,[data-testid="stMain"] textarea,
+[data-testid="stMain"] [data-baseweb="select"] *,
+[data-testid="stMain"] [data-baseweb="input"] *{
+  color:#172b40!important;
+}
+[data-testid="stMain"] button{
+  color:#173b5d!important;
+}
+[data-testid="stSidebar"]{
+  color:#f1f6fb!important;
+}
+[data-testid="stSidebar"] p,[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] span,[data-testid="stSidebar"] div{
+  color:#f1f6fb!important;
+}
+.info-card,.info-card *{color:#17324d!important}
+.hero-card,.hero-card *{color:#ffffff!important}
+.hero-card p{color:#e3edf6!important}
+.kicker{color:#bcd3e6!important}
+[data-testid="stMetricLabel"]{color:#536b82!important}
+[data-testid="stMetricValue"]{color:#173b5d!important}
+
+.home-banner{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:30px 34px;border-radius:24px;margin:8px 0 22px;background:linear-gradient(110deg,rgba(12,36,59,.97),rgba(35,79,119,.9)),url('https://images.unsplash.com/photo-1516467508483-a7212febe31a?auto=format&fit=crop&w=1600&q=80');background-size:cover;background-position:center;color:white;min-height:170px;box-shadow:0 12px 30px rgba(16,43,70,.13)}
+.home-banner h2{color:#fff!important;font-size:1.75rem;margin:7px 0 10px}.home-banner p{color:#e4eef7!important;margin:0}.banner-eyebrow{font-size:.78rem;letter-spacing:.13em;font-weight:700;color:#bcd3e6}.anchor-mark{font-size:5.5rem;opacity:.7;padding:0 22px}.kpi-card{background:white;border:1px solid #dce6ef;border-radius:18px;padding:18px 20px;min-height:145px;box-shadow:0 5px 18px rgba(23,50,77,.05);margin-bottom:10px}.kpi-icon{font-size:1.5rem;margin-bottom:10px}.kpi-label{font-size:.72rem;letter-spacing:.08em;font-weight:750;color:#71859a!important}.kpi-value{font-size:1.8rem;font-weight:800;color:#173b5d!important;margin-top:7px}.panel-title{font-size:1.12rem;font-weight:800;color:#173b5d;margin:12px 0}.dashboard-panel{background:white;border:1px solid #dce6ef;border-radius:18px;padding:18px 20px;margin:6px 0 12px;box-shadow:0 4px 14px rgba(23,50,77,.04)}.dashboard-panel h3{margin:0 0 8px;color:#173b5d!important}.dashboard-panel p{color:#536b82!important}.location-chip{display:inline-block;padding:6px 10px;background:#edf3f8;border-radius:999px;font-size:.8rem;color:#244f78!important;margin-bottom:10px}
+\n</style>""", unsafe_allow_html=True)
 
 def make_client():
     return create_client(st.secrets["supabase"]["url"], st.secrets["supabase"]["key"])
@@ -192,15 +234,8 @@ if role=="worker":
         st.warning("Для этого аккаунта не задана специализация. Обратитесь к руководителю.")
         milk=milk.iloc[0:0]
 
-# dashboard metrics: молочные показатели показываем только руководителю, ветеринару и дояру.
+# Общие показатели — выводятся в полноценном блоке главной страницы.
 milk_total=float(milk["total"].sum()) if not milk.empty else 0
-if role == "worker" and worker_kind == "care":
-    c1,c2=st.columns(2)
-    c1.metric("Назначенных животных",len(animals)); c2.metric("Записей о работах",len(works))
-else:
-    c1,c2,c3,c4=st.columns(4)
-    c1.metric("Всего животных",len(animals)); c2.metric("Записей о работах",len(works)); c3.metric("Записей молока",len(milk)); c4.metric("Молока всего, л",f"{milk_total:,.1f}")
-
 pages=["Главная / Реестр","Паспорт животного","Добавить животное","Добавить работу","Учет молока","Аналитика","Импорт Excel","Экспорт Excel"]
 if role=="worker":
     if worker_kind == "care":
@@ -213,6 +248,47 @@ page=st.sidebar.radio("Навигация",pages)
 tags_list=animals.tag.astype(str).tolist() if not animals.empty else []
 
 if page=="Главная / Реестр":
+    # Полноценная главная: KPI, приветствие, сводки, график и журнал последних событий.
+    st.markdown("<div class='home-banner'><div><div class='banner-eyebrow'>УПРАВЛЕНИЕ ХОЗЯЙСТВОМ · ЯКОРЬ СК</div><h2>Добро пожаловать в цифровое хозяйство</h2><p>Все ключевые данные стада — в одном рабочем пространстве.</p></div><div class='anchor-mark'>⚓</div></div>",unsafe_allow_html=True)
+    if role == "worker" and worker_kind == "care":
+        metric_items=[("НАЗНАЧЕНО ЖИВОТНЫХ",len(animals),"🐄"),("ЗАПИСИ О РАБОТАХ",len(works),"📋")]
+    else:
+        metric_items=[("ПОГОЛОВЬЕ",len(animals),"🐄"),("ЖУРНАЛ РАБОТ",len(works),"📋"),("ЗАПИСИ МОЛОКА",len(milk),"🥛"),("ОБЩИЙ УДОЙ",f"{milk_total:,.1f} л","📈")]
+    mcols=st.columns(len(metric_items))
+    for mc,(label,value,emoji) in zip(mcols,metric_items):
+        mc.markdown(f"<div class='kpi-card'><div class='kpi-icon'>{emoji}</div><div class='kpi-label'>{label}</div><div class='kpi-value'>{value}</div></div>",unsafe_allow_html=True)
+    left,right=st.columns([1.45,1],gap="large")
+    with left:
+        st.markdown("<div class='panel-title'>Молочная продуктивность</div>",unsafe_allow_html=True)
+        if not milk.empty and not (role=="worker" and worker_kind=="care"):
+            chartdata=milk.dropna(subset=["record_date"]).copy()
+            if not chartdata.empty:
+                chartdata=chartdata.groupby(chartdata.record_date.dt.date)["total"].sum().sort_index().tail(30)
+                st.line_chart(chartdata, use_container_width=True)
+                st.caption("Суммарный удой по дням · последние 30 дат с данными")
+            else: st.info("Пока нет данных для графика.")
+        else: st.info("График молочной продуктивности недоступен для этой роли или пока нет записей.")
+    with right:
+        st.markdown("<div class='panel-title'>О хозяйстве</div><div class='dashboard-panel'><div class='location-chip'>⌖ Село Якорь · Казахстан</div><h3>Якорь СК</h3><p>Цифровой учет поголовья, выполненных работ и продуктивности.</p><a href='https://www.google.com/maps/search/?api=1&query=Село+Якорь+Казахстан' target='_blank'>Открыть на карте ↗</a></div>",unsafe_allow_html=True)
+        st.markdown("<div class='dashboard-panel'><h3>Рабочие разделы</h3><p>Реестр животных · История · Хозяйственные работы" + (" · Молоко" if not (role=="worker" and worker_kind=="care") else "") + "</p></div>",unsafe_allow_html=True)
+    st.markdown("<div class='panel-title'>Последние события</div>",unsafe_allow_html=True)
+    evcol1,evcol2=st.columns(2,gap="large")
+    with evcol1:
+        st.markdown("<div class='dashboard-panel'><h3>Последние работы</h3></div>",unsafe_allow_html=True)
+        if not works.empty:
+            recent=works.sort_values("work_date",ascending=False).head(5).copy()
+            recent=recent.rename(columns={"tag":"Номер","work_date":"Дата","work_type":"Вид работы","employee":"Участники","description":"Описание","result":"Результат"})
+            st.dataframe(recent[[c for c in ["Номер","Дата","Вид работы","Участники"] if c in recent.columns]],use_container_width=True,hide_index=True)
+        else: st.caption("Нет зарегистрированных работ.")
+    with evcol2:
+        st.markdown("<div class='dashboard-panel'><h3>Последние записи молока</h3></div>",unsafe_allow_html=True)
+        if not milk.empty and not (role=="worker" and worker_kind=="care"):
+            recentmilk=milk.sort_values("record_date",ascending=False).head(5).copy()
+            recentmilk["record_date"]=recentmilk["record_date"].dt.strftime("%Y-%m-%d")
+            recentmilk=recentmilk.rename(columns={"tag":"Номер","record_date":"Дата","morning":"Утро, л","evening":"Вечер, л","total":"Всего, л"})
+            st.dataframe(recentmilk[[c for c in ["Номер","Дата","Утро, л","Вечер, л","Всего, л"] if c in recentmilk.columns]],use_container_width=True,hide_index=True)
+        else: st.caption("Нет доступных записей молока.")
+    st.divider()
     st.subheader("Реестр животных")
     search=st.text_input("🔎 Поиск по номеру, сотрудникам, породе")
     view=animals.copy()
