@@ -12,14 +12,69 @@ st.markdown("""<style>
 [data-testid="stMetricLabel"]{color:#1f2937 !important;font-weight:600 !important}
 </style>""", unsafe_allow_html=True)
 
-@st.cache_resource
-def get_client():
+def make_client():
     return create_client(st.secrets["supabase"]["url"], st.secrets["supabase"]["key"])
-try:
-    sb=get_client()
-except Exception:
-    st.error("Не настроено подключение к облачной базе. Проверьте Secrets в Streamlit.")
+
+if "sb_client" not in st.session_state:
+    st.session_state.sb_client = make_client()
+sb = st.session_state.sb_client
+
+# Login / guest entry
+if "logged_in" not in st.session_state:
+    st.session_state.logged_in = False
+if "guest_mode" not in st.session_state:
+    st.session_state.guest_mode = False
+if not st.session_state.logged_in and not st.session_state.guest_mode:
+    st.markdown("<div style='text-align:center'>", unsafe_allow_html=True)
+    st.title("🐄 Паспорт КРС | Якорь СК")
+    with st.form("login_form"):
+        email=st.text_input("Логин (email)")
+        password=st.text_input("Пароль",type="password")
+        submit=st.form_submit_button("Войти",type="primary")
+    if submit:
+        try:
+            auth=make_client()
+            auth.auth.sign_in_with_password({"email":email.strip(),"password":password})
+            st.session_state.sb_client=auth
+            st.session_state.logged_in=True
+            st.rerun()
+        except Exception as e:
+            st.error("Не удалось войти. Проверьте логин и пароль.")
+    if st.button("Войти как гость"):
+        st.session_state.guest_mode=True
+        st.rerun()
+    with st.expander("Все логины и пароли (демо)"):
+        st.warning("Демо-учётные данные следует заполнить и проверить перед публикацией.")
+        st.write("Пока тестовые аккаунты не настроены в Supabase.")
+    st.markdown("</div>",unsafe_allow_html=True)
     st.stop()
+
+if st.session_state.logged_in:
+    try:
+        profile=sb.rpc("get_my_role").execute().data
+        profile=profile[0] if profile else None
+        if not profile or not profile.get("active"):
+            st.error("Профиль не найден или отключён. Обратитесь к руководителю.")
+            st.stop()
+        role=profile.get("role")
+        employee_name=profile.get("employee_name") or ""
+        st.sidebar.write(f"**Пользователь:** {profile.get('full_name','')} · {role}")
+    except Exception as e:
+        st.error("Не удалось получить профиль пользователя. Проверьте RPC get_my_role и политики Supabase.")
+        st.code(str(e)); st.stop()
+else:
+    role="guest"
+    employee_name=""
+    st.sidebar.write("**Режим гостя**")
+    st.sidebar.warning("Гостевой режим — только сводная статистика")
+
+if st.sidebar.button("Выйти"):
+    try:
+        if st.session_state.logged_in: sb.auth.sign_out()
+    except Exception: pass
+    for k in ["sb_client","logged_in","guest_mode"]:
+        if k in st.session_state: del st.session_state[k]
+    st.rerun()
 
 def fetch(table):
     return sb.table(table).select("*").execute().data
@@ -41,6 +96,26 @@ def excel_bytes(sheets):
             df.to_excel(writer,index=False,sheet_name=name[:31])
     buf.seek(0)
     return buf.getvalue()
+
+if role=="guest":
+    st.title("🐄 Паспорт КРС | Якорь СК")
+    st.caption("Гостевой доступ — сводная информация")
+    try:
+        # Aggregate-only interface; database-level guest restrictions still must be configured.
+        ga=sb.table("animals").select("tag").execute().data
+        gm=sb.table("milk_records").select("morning,evening").execute().data
+        gw=sb.table("works").select("employee").execute().data
+        milk_sum=sum(float(x.get("morning") or 0)+float(x.get("evening") or 0) for x in gm)
+        staff=set()
+        for w in gw:
+            for n in str(w.get("employee") or "").replace("\n",",").split(","):
+                if n.strip(): staff.add(n.strip())
+        a,b,c=st.columns(3)
+        a.metric("Всего животных",len(ga)); b.metric("Общий объём молока, л",f"{milk_sum:,.1f}"); c.metric("Сотрудников (по журналу)",len(staff))
+        st.info("Гостю доступны только показатели. Индивидуальные паспорта и журнал сотрудников не отображаются в интерфейсе.")
+    except Exception:
+        st.error("Не удалось загрузить сводные показатели.")
+    st.stop()
 
 st.title("🐄 Паспорт КРС")
 st.caption("Якорь СК · Общий облачный реестр животных, журнал работ и учёт молока")
@@ -64,12 +139,23 @@ if not milk.empty:
     milk["total"]=milk["morning"]+milk["evening"]
     milk["record_date"]=pd.to_datetime(milk["record_date"],errors="coerce")
 
+# Ограничение отображения для работника: данные фильтруются по имени и назначенным животным.
+if role=="worker":
+    if employee_name:
+        animals=animals[animals.get("owner_name",pd.Series(dtype=str)).astype(str).str.contains(employee_name,case=False,na=False)]
+        works=works[works.get("employee",pd.Series(dtype=str)).astype(str).str.contains(employee_name,case=False,na=False)]
+        milk=milk[milk.tag.astype(str).isin(animals.tag.astype(str))]
+    else:
+        animals=animals.iloc[0:0]; works=works.iloc[0:0]; milk=milk.iloc[0:0]
+
 # dashboard metrics
 milk_total=float(milk["total"].sum()) if not milk.empty else 0
 c1,c2,c3,c4=st.columns(4)
 c1.metric("Всего животных",len(animals)); c2.metric("Записей о работах",len(works)); c3.metric("Записей молока",len(milk)); c4.metric("Молока всего, л",f"{milk_total:,.1f}")
 
 pages=["Главная / Реестр","Паспорт животного","Добавить животное","Добавить работу","Учет молока","Аналитика","Импорт Excel","Экспорт Excel"]
+if role=="worker":
+    pages=["Главная / Реестр","Паспорт животного","Добавить работу","Учет молока"]
 page=st.sidebar.radio("Навигация",pages)
 tags_list=animals.tag.astype(str).tolist() if not animals.empty else []
 
