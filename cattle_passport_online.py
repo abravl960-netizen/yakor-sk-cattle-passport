@@ -4,18 +4,27 @@ from datetime import date, timedelta
 from io import BytesIO
 from supabase import create_client
 
-st.set_page_config(page_title="Паспорт КРС | Якорь СК", page_icon="🐄", layout="wide")
+st.set_page_config(page_title="Якорь СК | Цифровой паспорт стада", page_icon="⚓", layout="wide")
 st.markdown("""<style>
-.block-container{padding-top:1.1rem;padding-bottom:2.2rem;max-width:1200px}
-[data-testid="stMetric"]{background:linear-gradient(135deg,#e9f5ec,#fff);padding:16px;border-radius:16px;border:1px solid #c8dfd0;box-shadow:0 3px 12px rgba(20,70,40,.05)}
-[data-testid="stMetricValue"]{color:#14532d !important;font-weight:800 !important}
-[data-testid="stMetricLabel"]{color:#1f2937 !important;font-weight:600 !important}
-.hero-card{background:linear-gradient(120deg,#173d2c,#286548);padding:28px 30px;border-radius:22px;color:white;margin:0 0 20px 0;box-shadow:0 8px 24px rgba(18,57,40,.15)}
-.hero-card h1{color:white!important;margin:0 0 8px 0;font-size:2.25rem}
-.hero-card p{color:#e2f2e8!important;font-size:1.05rem;margin:0}
-.info-card{background:#f4f8f5;border:1px solid #d8e6dc;border-radius:16px;padding:18px 20px;margin:8px 0;color:#173d2c}
-.info-card h3{margin-top:0;color:#173d2c}
-.kicker{letter-spacing:.08em;text-transform:uppercase;font-size:.78rem;font-weight:700;color:#c8e5d2}
+:root{--yakor-navy:#102b46;--yakor-blue:#244f78;--yakor-soft:#edf3f8;--yakor-ink:#17324d;--yakor-muted:#698098}
+.block-container{padding-top:1rem;padding-bottom:2.4rem;max-width:1450px}
+[data-testid="stAppViewContainer"]{background:#f5f7fa}
+[data-testid="stSidebar"]{background:linear-gradient(180deg,#102b46 0%,#173b5d 75%,#102b46 100%)}
+[data-testid="stSidebar"] *{color:#edf4fb!important}
+[data-testid="stSidebar"] [data-testid="stRadio"] label{padding:6px 4px;border-radius:9px}
+[data-testid="stMetric"]{background:linear-gradient(145deg,#fff,#f8fbfd);padding:17px 18px;border-radius:18px;border:1px solid #dce6ef;box-shadow:0 4px 16px rgba(23,50,77,.045)}
+[data-testid="stMetricValue"]{color:#173b5d!important;font-weight:800!important}
+[data-testid="stMetricLabel"]{color:#60758a!important;font-weight:600!important}
+.stButton button,[data-testid="stFormSubmitButton"] button{border-radius:11px;font-weight:600}
+[data-testid="stDataFrame"]{border:1px solid #dce6ef;border-radius:14px;overflow:hidden}
+.hero-card{background:linear-gradient(110deg,rgba(16,43,70,.98) 0%,rgba(36,79,120,.93) 56%,rgba(58,101,140,.88) 100%);padding:30px 34px;border-radius:24px;color:white;margin:0 0 22px 0;box-shadow:0 10px 28px rgba(16,43,70,.16);position:relative;overflow:hidden}
+.hero-card h1{color:white!important;margin:5px 0 8px 0;font-size:2.5rem;letter-spacing:.02em}
+.hero-card p{color:#e3edf6!important;font-size:1.05rem;margin:0}
+.hero-card:after{content:'⚓';position:absolute;right:5%;top:-18px;font-size:9rem;opacity:.08;transform:rotate(-12deg)}
+.info-card{background:#fff;border:1px solid #dce6ef;border-radius:18px;padding:18px 20px;margin:8px 0;color:#17324d;box-shadow:0 4px 14px rgba(23,50,77,.04)}
+.info-card h3{margin-top:0;color:#173b5d}
+.kicker{letter-spacing:.12em;text-transform:uppercase;font-size:.78rem;font-weight:700;color:#bcd3e6}
+.section-head{color:#173b5d;font-weight:750}
 </style>""", unsafe_allow_html=True)
 
 def make_client():
@@ -31,7 +40,7 @@ if "logged_in" not in st.session_state:
 if "guest_mode" not in st.session_state:
     st.session_state.guest_mode = False
 if not st.session_state.logged_in and not st.session_state.guest_mode:
-    st.markdown("<div class='hero-card'><div class='kicker'>Цифровая система учета</div><h1>🐄 Паспорт КРС · Якорь СК</h1><p>Единый облачный реестр животных, журнал хозяйственных и ветеринарных работ, учет молока.</p></div>", unsafe_allow_html=True)
+    st.markdown("<div class='hero-card'><div class='kicker'>Цифровая система учета</div><h1>ЯКОРЬ СК</h1><p>Единый облачный реестр животных, журнал хозяйственных и ветеринарных работ, учет молока.</p></div>", unsafe_allow_html=True)
     lcol, rcol = st.columns([1.15, .85], gap="large")
     with lcol:
         st.markdown("<div class='info-card'><h3>О системе</h3><p>Паспорт КРС · Якорь СК — цифровой инструмент для ведения индивидуальных карточек животных, регистрации выполненных работ и учета молочной продуктивности.</p><p>Данные доступны в соответствии с назначенной ролью пользователя.</p></div>", unsafe_allow_html=True)
@@ -116,7 +125,7 @@ def excel_bytes(sheets):
     return buf.getvalue()
 
 if role=="guest":
-    st.markdown("<div class='hero-card'><div class='kicker'>Обзор хозяйства</div><h1>🐄 Якорь СК</h1><p>Цифровой мониторинг поголовья, хозяйственных процессов и молочной продуктивности.</p></div>", unsafe_allow_html=True)
+    st.markdown("<div class='hero-card'><div class='kicker'>Обзор хозяйства</div><h1>ЯКОРЬ СК</h1><p>Цифровой мониторинг поголовья, хозяйственных процессов и молочной продуктивности.</p></div>", unsafe_allow_html=True)
     st.markdown("### 📍 О хозяйстве")
     g1,g2=st.columns([1.25,.75],gap="large")
     with g1:
@@ -141,8 +150,7 @@ if role=="guest":
     st.markdown("[📍 Найти село Якорь на карте](https://www.google.com/maps/search/?api=1&query=Село+Якорь+Казахстан)")
     st.stop()
 
-st.title("🐄 Паспорт КРС")
-st.caption("Якорь СК · Общий облачный реестр животных, журнал работ и учёт молока")
+st.markdown("<div class='hero-card'><div class='kicker'>ЦИФРОВАЯ СИСТЕМА УПРАВЛЕНИЯ ХОЗЯЙСТВОМ</div><h1>ЯКОРЬ СК</h1><p>Цифровой паспорт стада · Реестр животных · История работ · Молочная продуктивность</p></div>",unsafe_allow_html=True)
 try:
     animals=pd.DataFrame(fetch("animals")); works=pd.DataFrame(fetch("works")); milk=pd.DataFrame(fetch("milk_records"))
 except Exception as e:
