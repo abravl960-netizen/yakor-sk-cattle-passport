@@ -187,24 +187,74 @@ elif page=="Аналитика":
 
 elif page=="Импорт Excel":
     st.subheader("Импорт данных из Excel")
-    st.write("Загрузите .xlsx, .xls или .csv. Система предложит сопоставить столбцы.")
+    st.write("Загрузите книгу Excel с листами животных, работ и молока. Можно также загрузить один CSV/Excel-лист с животными.")
     file=st.file_uploader("Выберите файл",type=["xlsx","xls","csv"])
     if file:
         try:
-            df=pd.read_csv(file,dtype=str,keep_default_na=False) if file.name.lower().endswith(".csv") else pd.read_excel(file,dtype=str).fillna("")
-            st.write("Предварительный просмотр:",df.head(10)); cols=["—"]+list(df.columns)
-            tag_col=st.selectbox("Столбец с номером животного *",cols); owner_col=st.selectbox("Столбец ФИО сотрудников",cols); prof_col=st.selectbox("Столбец профессий",cols); breed_col=st.selectbox("Столбец породы",cols); sex_col=st.selectbox("Столбец пола",cols); birth_col=st.selectbox("Столбец даты рождения",cols); notes_col=st.selectbox("Столбец примечания",cols)
-            if st.button("Импортировать данные",type="primary"):
-                if tag_col=="—": st.error("Выберите столбец с номером животного.")
+            is_csv=file.name.lower().endswith(".csv")
+            if is_csv:
+                sheets={"Данные":pd.read_csv(file,dtype=str,keep_default_na=False)}
+            else:
+                sheets=pd.read_excel(file,sheet_name=None,dtype=str).copy()
+                sheets={k:v.fillna("") for k,v in sheets.items()}
+            st.write("Листы в файле:",list(sheets.keys()))
+            # Recognize the prepared multi-sheet workbook by common sheet names and header aliases.
+            def find_col(df, aliases):
+                norm={str(c).strip().lower():c for c in df.columns}
+                for a in aliases:
+                    if a.lower() in norm: return norm[a.lower()]
+                return None
+            animal_sheet=next((k for k in sheets if k.lower() in ["реестр_для_импорта","животные","animals","реестр"]),None)
+            work_sheet=next((k for k in sheets if k.lower() in ["работы","журнал работ","works"]),None)
+            milk_sheet=next((k for k in sheets if k.lower() in ["молоко","milk","milk_records"]),None)
+            st.caption("Для подготовленного файла Якорь СК листы распознаются автоматически. Сводка и сотрудники пропускаются.")
+            if st.button("Импортировать все распознанные листы",type="primary"):
+                animal_added=work_added=milk_added=skipped=0
+                errors=[]
+                if animal_sheet:
+                    df=sheets[animal_sheet]
+                    tc=find_col(df,["Бирка","tag","номер животного","номер"])
+                    if tc:
+                        for _,r in df.iterrows():
+                            tag=str(r.get(tc,"")).strip()
+                            if not tag: skipped+=1; continue
+                            val=lambda aliases: str(r.get(find_col(df,aliases),"")).strip() if find_col(df,aliases) else ""
+                            try:
+                                save_animal({"tag":tag,"owner_name":val(["Владелец/ответственный","Сотрудники","owner_name","владелец"]),"profession":val(["Профессия/роль","Профессии","profession"]),"breed":val(["Порода","breed"]),"sex":val(["Пол","sex"]),"birth_date":val(["Дата рождения","birth_date"]),"notes":val(["Примечания","Примечание","notes"])}); animal_added+=1
+                            except Exception as e: skipped+=1; errors.append(f"Животное {tag}: {e}")
+                    else: errors.append("На листе животных не найден столбец бирки.")
+                if work_sheet:
+                    df=sheets[work_sheet]
+                    tc=find_col(df,["Бирка","tag","номер животного","номер"]); dc=find_col(df,["Дата","work_date"]); ty=find_col(df,["Вид работы","work_type"]); ec=find_col(df,["Сотрудник","Участники","employee"]); pc=find_col(df,["Должность","Профессии","profession"]); desc=find_col(df,["Описание","description"]); res=find_col(df,["Результат","result"])
+                    if tc and dc and ty:
+                        for _,r in df.iterrows():
+                            tag=str(r.get(tc,"")).strip()
+                            if not tag: skipped+=1; continue
+                            try:
+                                sb.table("works").insert({"tag":tag,"work_date":str(r.get(dc,"")),"work_type":str(r.get(ty,"")),"employee":str(r.get(ec,"")) if ec else "","profession":str(r.get(pc,"")) if pc else "","description":str(r.get(desc,"")) if desc else "","result":str(r.get(res,"")) if res else ""}).execute(); work_added+=1
+                            except Exception as e: skipped+=1; errors.append(f"Работа по {tag}: {e}")
+                    else: errors.append("На листе работ не найдены обязательные столбцы (бирка, дата, вид работы).")
+                if milk_sheet:
+                    df=sheets[milk_sheet]
+                    tc=find_col(df,["Бирка","tag","номер животного","номер"]); dc=find_col(df,["Дата","record_date"]); mc=find_col(df,["Утро (л)","Утро","morning"]); ec=find_col(df,["Вечер (л)","Вечер","evening"]); nc=find_col(df,["Примечания","Примечание","notes"])
+                    if tc and dc and mc and ec:
+                        for _,r in df.iterrows():
+                            tag=str(r.get(tc,"")).strip(); d=str(r.get(dc,"")).strip()
+                            if not tag or not d: skipped+=1; continue
+                            try:
+                                save_milk(tag,d,float(str(r.get(mc,"0") or "0").replace(",",".")),float(str(r.get(ec,"0") or "0").replace(",",".")),str(r.get(nc,"")) if nc else ""); milk_added+=1
+                            except Exception as e: skipped+=1; errors.append(f"Молоко {tag} {d}: {e}")
+                    else: errors.append("На листе молока не найдены обязательные столбцы (бирка, дата, утро, вечер).")
+                if not (animal_sheet or work_sheet or milk_sheet):
+                    st.error("Не распознаны листы животных, работ или молока. Для одиночного листа используйте шаблон животных.")
                 else:
-                    added=skipped=0
-                    for _,r in df.iterrows():
-                        tag=str(r[tag_col]).strip()
-                        if not tag: skipped+=1; continue
-                        val=lambda col: "" if col=="—" else str(r[col]).strip()
-                        try: save_animal({"tag":tag,"owner_name":val(owner_col),"profession":val(prof_col),"breed":val(breed_col),"sex":val(sex_col),"birth_date":val(birth_col),"notes":val(notes_col)}); added+=1
-                        except Exception: skipped+=1
-                    st.success(f"Импорт завершён! Сохранено/обновлено: {added}. Пропущено: {skipped}.")
+                    st.success(f"Импорт завершён. Животных: {animal_added}; работ: {work_added}; записей молока: {milk_added}; пропущено/ошибок: {skipped}.")
+                    if errors: st.warning("Некоторые строки не импортированы:"); st.write(errors[:20])
+                    st.rerun()
+            # retain a simple preview for files with recognized or unrecognized sheets
+            for sheet_name,preview_df in sheets.items():
+                st.markdown(f"**Предпросмотр: {sheet_name}**")
+                st.dataframe(preview_df.head(5),use_container_width=True,hide_index=True)
         except Exception as e: st.error(f"Не удалось прочитать файл: {e}")
 
 elif page=="Экспорт Excel":
