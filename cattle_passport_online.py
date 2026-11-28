@@ -44,8 +44,15 @@ if not st.session_state.logged_in and not st.session_state.guest_mode:
         st.session_state.guest_mode=True
         st.rerun()
     with st.expander("Все логины и пароли (демо)"):
-        st.warning("Демо-учётные данные следует заполнить и проверить перед публикацией.")
-        st.write("Пока тестовые аккаунты не настроены в Supabase.")
+        st.warning("Это демонстрационные аккаунты. Не используйте указанные пароли для реальных данных.")
+        demo_accounts = pd.DataFrame([
+            {"Роль": "Руководитель", "Логин": "demo_manager@yakor-sk.kz", "Пароль": "123123"},
+            {"Роль": "Ветеринар", "Логин": "demo_vet@yakor-sk.kz", "Пароль": "123456"},
+            {"Роль": "Работник по уходу", "Логин": "demo_worker1@yakor-sk.kz", "Пароль": "456456"},
+            {"Роль": "Дояр", "Логин": "demo_worker2@yakor-sk.kz", "Пароль": "654321"},
+        ])
+        st.dataframe(demo_accounts, use_container_width=True, hide_index=True)
+        st.caption("Гость: вход без логина и пароля.")
     st.markdown("</div>",unsafe_allow_html=True)
     st.stop()
 
@@ -139,23 +146,44 @@ if not milk.empty:
     milk["total"]=milk["morning"]+milk["evening"]
     milk["record_date"]=pd.to_datetime(milk["record_date"],errors="coerce")
 
-# Ограничение отображения для работника: данные фильтруются по имени и назначенным животным.
+# Работники видят назначенные им животные через employee_animals, а не совпадение имени в карточке.
+worker_kind = "care" if employee_name.strip().lower() in {"работник 1", "работник по уходу"} else "milker" if employee_name.strip().lower() in {"работник 2", "дояр"} else "other"
 if role=="worker":
-    if employee_name:
-        animals=animals[animals.get("owner_name",pd.Series(dtype=str)).astype(str).str.contains(employee_name,case=False,na=False)]
-        works=works[works.get("employee",pd.Series(dtype=str)).astype(str).str.contains(employee_name,case=False,na=False)]
-        milk=milk[milk.tag.astype(str).isin(animals.tag.astype(str))]
+    try:
+        assigned = pd.DataFrame(fetch("employee_animals"))
+        assigned_tags = assigned.loc[assigned.employee_name.astype(str)==employee_name, "tag"].astype(str).tolist() if not assigned.empty and "employee_name" in assigned.columns and "tag" in assigned.columns else []
+        animals=animals[animals.tag.astype(str).isin(assigned_tags)].copy()
+        works=works[works.tag.astype(str).isin(assigned_tags)].copy()
+        milk=milk[milk.tag.astype(str).isin(assigned_tags)].copy()
+    except Exception as e:
+        st.error("Не удалось загрузить назначенных животных. Проверьте политики employee_animals в Supabase.")
+        st.code(str(e)); st.stop()
+    if worker_kind == "care":
+        milk=milk.iloc[0:0]
+    elif worker_kind == "milker":
+        # Дояр видит записи молока по назначенным животным.
+        pass
     else:
-        animals=animals.iloc[0:0]; works=works.iloc[0:0]; milk=milk.iloc[0:0]
+        st.warning("Для этого аккаунта не задана специализация. Обратитесь к руководителю.")
+        milk=milk.iloc[0:0]
 
-# dashboard metrics
+# dashboard metrics: молочные показатели показываем только руководителю, ветеринару и дояру.
 milk_total=float(milk["total"].sum()) if not milk.empty else 0
-c1,c2,c3,c4=st.columns(4)
-c1.metric("Всего животных",len(animals)); c2.metric("Записей о работах",len(works)); c3.metric("Записей молока",len(milk)); c4.metric("Молока всего, л",f"{milk_total:,.1f}")
+if role == "worker" and worker_kind == "care":
+    c1,c2=st.columns(2)
+    c1.metric("Назначенных животных",len(animals)); c2.metric("Записей о работах",len(works))
+else:
+    c1,c2,c3,c4=st.columns(4)
+    c1.metric("Всего животных",len(animals)); c2.metric("Записей о работах",len(works)); c3.metric("Записей молока",len(milk)); c4.metric("Молока всего, л",f"{milk_total:,.1f}")
 
 pages=["Главная / Реестр","Паспорт животного","Добавить животное","Добавить работу","Учет молока","Аналитика","Импорт Excel","Экспорт Excel"]
 if role=="worker":
-    pages=["Главная / Реестр","Паспорт животного","Добавить работу","Учет молока"]
+    if worker_kind == "care":
+        pages=["Главная / Реестр","Паспорт животного","Добавить работу"]
+    elif worker_kind == "milker":
+        pages=["Главная / Реестр","Паспорт животного","Учет молока"]
+    else:
+        pages=["Главная / Реестр","Паспорт животного"]
 page=st.sidebar.radio("Навигация",pages)
 tags_list=animals.tag.astype(str).tolist() if not animals.empty else []
 
@@ -172,7 +200,7 @@ if page=="Главная / Реестр":
         st.subheader("Последние выполненные работы")
         recent=works.sort_values("work_date",ascending=False).head(10).rename(columns={"tag":"Номер животного","work_date":"Дата","work_type":"Вид работы","employee":"Участники","profession":"Профессии","description":"Описание","result":"Результат"})
         st.dataframe(recent,use_container_width=True,hide_index=True)
-    if not milk.empty:
+    if not milk.empty and not (role=="worker" and worker_kind=="care"):
         st.subheader("Последние записи молока")
         recentmilk=milk.sort_values("record_date",ascending=False).head(10).copy()
         recentmilk["record_date"]=recentmilk["record_date"].dt.strftime("%Y-%m-%d")
@@ -221,7 +249,7 @@ elif page=="Добавить работу":
     st.subheader("Добавить выполненную работу")
     st.caption("Одна запись может быть добавлена сразу в паспорта нескольких животных.")
     with st.form("work_form"):
-        selected=st.multiselect("Выберите одно или несколько животных *",tags_list); work_date=st.date_input("Дата выполнения",value=date.today()); work_type=st.selectbox("Тип работы",["Ветеринарный осмотр","Вакцинация","Лечение","Обработка","Кормление / уход","Перемещение","Другое"])
+        selected=st.multiselect("Выберите одно или несколько животных *",tags_list); work_date=st.date_input("Дата выполнения",value=date.today()); work_options=["Кормление / уход","Уборка","Перемещение"] if role=="worker" else ["Ветеринарный осмотр","Вакцинация","Лечение","Обработка","Кормление / уход","Уборка","Перемещение","Другое"]; work_type=st.selectbox("Тип работы",work_options)
         employee=st.text_area("ФИО участвовавших сотрудников *",placeholder="ФИО через запятую или с новой строки"); profession=st.text_area("Профессии / роли участников",placeholder="Ветеринар, зоотехник, помощник"); description=st.text_area("Что было выполнено? *"); result=st.text_area("Результат / комментарий"); submit=st.form_submit_button("Сохранить для выбранных животных")
     if submit:
         if not selected or not employee.strip() or not description.strip(): st.error("Выберите животных и заполните участников и описание.")
