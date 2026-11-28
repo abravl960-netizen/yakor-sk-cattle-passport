@@ -6,10 +6,16 @@ from supabase import create_client
 
 st.set_page_config(page_title="Паспорт КРС | Якорь СК", page_icon="🐄", layout="wide")
 st.markdown("""<style>
-.block-container{padding-top:1.2rem;padding-bottom:2rem}
-[data-testid="stMetric"]{background:linear-gradient(135deg,#e4f3e9,#fff);padding:14px;border-radius:14px;border:1px solid #b9d8c5}
+.block-container{padding-top:1.1rem;padding-bottom:2.2rem;max-width:1200px}
+[data-testid="stMetric"]{background:linear-gradient(135deg,#e9f5ec,#fff);padding:16px;border-radius:16px;border:1px solid #c8dfd0;box-shadow:0 3px 12px rgba(20,70,40,.05)}
 [data-testid="stMetricValue"]{color:#14532d !important;font-weight:800 !important}
 [data-testid="stMetricLabel"]{color:#1f2937 !important;font-weight:600 !important}
+.hero-card{background:linear-gradient(120deg,#173d2c,#286548);padding:28px 30px;border-radius:22px;color:white;margin:0 0 20px 0;box-shadow:0 8px 24px rgba(18,57,40,.15)}
+.hero-card h1{color:white!important;margin:0 0 8px 0;font-size:2.25rem}
+.hero-card p{color:#e2f2e8!important;font-size:1.05rem;margin:0}
+.info-card{background:#f4f8f5;border:1px solid #d8e6dc;border-radius:16px;padding:18px 20px;margin:8px 0;color:#173d2c}
+.info-card h3{margin-top:0;color:#173d2c}
+.kicker{letter-spacing:.08em;text-transform:uppercase;font-size:.78rem;font-weight:700;color:#c8e5d2}
 </style>""", unsafe_allow_html=True)
 
 def make_client():
@@ -25,35 +31,40 @@ if "logged_in" not in st.session_state:
 if "guest_mode" not in st.session_state:
     st.session_state.guest_mode = False
 if not st.session_state.logged_in and not st.session_state.guest_mode:
-    st.markdown("<div style='text-align:center'>", unsafe_allow_html=True)
-    st.title("🐄 Паспорт КРС | Якорь СК")
-    with st.form("login_form"):
-        email=st.text_input("Логин (email)")
-        password=st.text_input("Пароль",type="password")
-        submit=st.form_submit_button("Войти",type="primary")
-    if submit:
-        try:
-            auth=make_client()
-            auth.auth.sign_in_with_password({"email":email.strip(),"password":password})
-            st.session_state.sb_client=auth
-            st.session_state.logged_in=True
+    st.markdown("<div class='hero-card'><div class='kicker'>Цифровая система учета</div><h1>🐄 Паспорт КРС · Якорь СК</h1><p>Единый облачный реестр животных, журнал хозяйственных и ветеринарных работ, учет молока.</p></div>", unsafe_allow_html=True)
+    lcol, rcol = st.columns([1.15, .85], gap="large")
+    with lcol:
+        st.markdown("<div class='info-card'><h3>О системе</h3><p>Паспорт КРС · Якорь СК — цифровой инструмент для ведения индивидуальных карточек животных, регистрации выполненных работ и учета молочной продуктивности.</p><p>Данные доступны в соответствии с назначенной ролью пользователя.</p></div>", unsafe_allow_html=True)
+        st.markdown("<div class='info-card'><h3>Основные возможности</h3><ul><li>Индивидуальные цифровые паспорта</li><li>Журнал работ и ветеринарных мероприятий</li><li>Ежедневный учет молока</li><li>Сводная статистика и выгрузка отчетов</li></ul></div>", unsafe_allow_html=True)
+        st.markdown("<div class='info-card'><h3>📍 Место работы системы</h3><p><b>Хозяйство:</b> Якорь СК</p><p><b>Расположение:</b> село Якорь, Казахстан</p><p><a href=\"https://www.google.com/maps/search/?api=1&query=Село+Якорь+Казахстан\" target=\"_blank\">Открыть местоположение на карте</a></p><p><b>Назначение:</b> цифровой учет и мониторинг поголовья КРС</p></div>", unsafe_allow_html=True)
+    with rcol:
+        st.markdown("<div class='info-card'><h3>Вход в систему</h3><p>Введите учетные данные сотрудника.</p></div>", unsafe_allow_html=True)
+        with st.form("login_form"):
+            email=st.text_input("Логин (email)")
+            password=st.text_input("Пароль",type="password")
+            submit=st.form_submit_button("Войти",type="primary",use_container_width=True)
+        if submit:
+            try:
+                auth=make_client()
+                auth.auth.sign_in_with_password({"email":email.strip(),"password":password})
+                st.session_state.sb_client=auth
+                st.session_state.logged_in=True
+                st.rerun()
+            except Exception as e:
+                st.error("Не удалось войти. Проверьте логин и пароль.")
+        if st.button("Войти как гость",use_container_width=True):
+            st.session_state.guest_mode=True
             st.rerun()
-        except Exception as e:
-            st.error("Не удалось войти. Проверьте логин и пароль.")
-    if st.button("Войти как гость"):
-        st.session_state.guest_mode=True
-        st.rerun()
-    with st.expander("Все логины и пароли (демо)"):
-        st.warning("Это демонстрационные аккаунты. Не используйте указанные пароли для реальных данных.")
-        demo_accounts = pd.DataFrame([
-            {"Роль": "Руководитель", "Логин": "demo_manager@yakor-sk.kz", "Пароль": "123123"},
-            {"Роль": "Ветеринар", "Логин": "demo_vet@yakor-sk.kz", "Пароль": "123456"},
-            {"Роль": "Работник по уходу", "Логин": "demo_worker1@yakor-sk.kz", "Пароль": "456456"},
-            {"Роль": "Дояр", "Логин": "demo_worker2@yakor-sk.kz", "Пароль": "654321"},
-        ])
-        st.dataframe(demo_accounts, use_container_width=True, hide_index=True)
-        st.caption("Гость: вход без логина и пароля.")
-    st.markdown("</div>",unsafe_allow_html=True)
+        with st.expander("Все логины и пароли (демо)"):
+            st.warning("Демонстрационные аккаунты. Не используйте эти пароли для реальных данных.")
+            demo_accounts = pd.DataFrame([
+                {"Роль": "Руководитель", "Логин": "demo_manager@yakor-sk.kz", "Пароль": "123123"},
+                {"Роль": "Ветеринар", "Логин": "demo_vet@yakor-sk.kz", "Пароль": "456456"},
+                {"Роль": "Работник по уходу", "Логин": "demo_worker1@yakor-sk.kz", "Пароль": "123456"},
+                {"Роль": "Дояр", "Логин": "demo_worker2@yakor-sk.kz", "Пароль": "654321"},
+            ])
+            st.dataframe(demo_accounts,use_container_width=True,hide_index=True)
+            st.caption("Гость: вход без логина и пароля.")
     st.stop()
 
 if st.session_state.logged_in:
@@ -105,10 +116,16 @@ def excel_bytes(sheets):
     return buf.getvalue()
 
 if role=="guest":
-    st.title("🐄 Паспорт КРС | Якорь СК")
-    st.caption("Гостевой доступ — сводная информация")
+    st.markdown("<div class='hero-card'><div class='kicker'>Обзор хозяйства</div><h1>🐄 Якорь СК</h1><p>Цифровой мониторинг поголовья, хозяйственных процессов и молочной продуктивности.</p></div>", unsafe_allow_html=True)
+    st.markdown("### 📍 О хозяйстве")
+    g1,g2=st.columns([1.25,.75],gap="large")
+    with g1:
+        st.markdown("<div class='info-card'><h3>Якорь СК</h3><p>Облачный цифровой паспорт КРС — система учета животных, журналирования работ и молочной продуктивности.</p><p><b>Расположение:</b> село Якорь, Казахстан.</p><p><b>Что отслеживается:</b> поголовье, зарегистрированные хозяйственные и ветеринарные работы, молочная продуктивность.</p></div>",unsafe_allow_html=True)
+        st.markdown("<div class='info-card'><h3>Открытая сводка</h3><p>В гостевом режиме доступна только агрегированная статистика. Индивидуальные карточки животных и сведения о сотрудниках не раскрываются в интерфейсе.</p></div>",unsafe_allow_html=True)
+    with g2:
+        st.markdown("<div class='info-card'><h3>Система учета</h3><ul><li>Единый цифровой реестр</li><li>История выполненных работ</li><li>Учет утреннего и вечернего удоя</li><li>Сводные показатели хозяйства</li></ul></div>",unsafe_allow_html=True)
+    st.markdown("### 📊 Ключевые показатели")
     try:
-        # Aggregate-only interface; database-level guest restrictions still must be configured.
         ga=sb.table("animals").select("tag").execute().data
         gm=sb.table("milk_records").select("morning,evening").execute().data
         gw=sb.table("works").select("employee").execute().data
@@ -118,10 +135,10 @@ if role=="guest":
             for n in str(w.get("employee") or "").replace("\n",",").split(","):
                 if n.strip(): staff.add(n.strip())
         a,b,c=st.columns(3)
-        a.metric("Всего животных",len(ga)); b.metric("Общий объём молока, л",f"{milk_sum:,.1f}"); c.metric("Сотрудников (по журналу)",len(staff))
-        st.info("Гостю доступны только показатели. Индивидуальные паспорта и журнал сотрудников не отображаются в интерфейсе.")
+        a.metric("Поголовье в реестре",len(ga)); b.metric("Общий удой, л",f"{milk_sum:,.1f}"); c.metric("Участники журнала работ",len(staff))
     except Exception:
         st.error("Не удалось загрузить сводные показатели.")
+    st.markdown("[📍 Найти село Якорь на карте](https://www.google.com/maps/search/?api=1&query=Село+Якорь+Казахстан)")
     st.stop()
 
 st.title("🐄 Паспорт КРС")
