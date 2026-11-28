@@ -1,3 +1,67 @@
+def save_milk(tag,record_date,morning,evening,notes):
+    payload={"tag":tag,"record_date":str(record_date),"morning":float(morning),"evening":float(evening),"notes":notes}
+    sb.table("milk_records").upsert(payload,on_conflict="tag,record_date").execute()
+
+def excel_bytes(sheets):
+    buf=BytesIO()
+    with pd.ExcelWriter(buf,engine="openpyxl") as writer:
+        for name,df in sheets.items():
+            df.to_excel(writer,index=False,sheet_name=name[:31])
+    buf.seek(0)
+    return buf.getvalue()
+
+st.title("🐄 Паспорт КРС")
+st.caption("Якорь СК · Общий облачный реестр животных, журнал работ и учёт молока")
+try:
+    animals=pd.DataFrame(fetch("animals")); works=pd.DataFrame(fetch("works")); milk=pd.DataFrame(fetch("milk_records"))
+except Exception as e:
+    st.error("Не удалось прочитать таблицы Supabase. Проверьте таблицы, права API и настройки доступа.")
+    st.code(str(e)); st.stop()
+
+animal_cols=["tag","owner_name","profession","breed","sex","birth_date","notes"]
+work_cols=["tag","work_date","work_type","employee","profession","description","result"]
+milk_cols=["id","tag","record_date","morning","evening","notes"]
+if animals.empty: animals=pd.DataFrame(columns=animal_cols)
+if works.empty: works=pd.DataFrame(columns=work_cols)
+if milk.empty: milk=pd.DataFrame(columns=milk_cols)
+for col in milk_cols:
+    if col not in milk.columns: milk[col]=None
+if not milk.empty:
+    milk["morning"]=pd.to_numeric(milk["morning"],errors="coerce").fillna(0)
+    milk["evening"]=pd.to_numeric(milk["evening"],errors="coerce").fillna(0)
+    milk["total"]=milk["morning"]+milk["evening"]
+    milk["record_date"]=pd.to_datetime(milk["record_date"],errors="coerce")
+
+# dashboard metrics
+milk_total=float(milk["total"].sum()) if not milk.empty else 0
+c1,c2,c3,c4=st.columns(4)
+c1.metric("Всего животных",len(animals)); c2.metric("Записей о работах",len(works)); c3.metric("Записей молока",len(milk)); c4.metric("Молока всего, л",f"{milk_total:,.1f}")
+
+pages=["Главная / Реестр","Паспорт животного","Добавить животное","Добавить работу","Учет молока","Аналитика","Импорт Excel","Экспорт Excel"]
+page=st.sidebar.radio("Навигация",pages)
+tags_list=animals.tag.astype(str).tolist() if not animals.empty else []
+
+if page=="Главная / Реестр":
+    st.subheader("Реестр животных")
+    search=st.text_input("🔎 Поиск по номеру, сотрудникам, породе")
+    view=animals.copy()
+    if search and not view.empty: view=view[view.astype(str).apply(lambda c:c.str.contains(search,case=False,na=False)).any(axis=1)]
+    if view.empty: st.info("Пока нет записей или по запросу ничего не найдено.")
+    else:
+        cols=[c for c in animal_cols if c in view.columns]
+        st.dataframe(view[cols].rename(columns={"tag":"Номер","owner_name":"Сотрудники","profession":"Профессии","breed":"Порода","sex":"Пол","birth_date":"Дата рождения","notes":"Примечание"}),use_container_width=True,hide_index=True)
+    if not works.empty:
+        st.subheader("Последние выполненные работы")
+        recent=works.sort_values("work_date",ascending=False).head(10).rename(columns={"tag":"Номер животного","work_date":"Дата","work_type":"Вид работы","employee":"Участники","profession":"Профессии","description":"Описание","result":"Результат"})
+        st.dataframe(recent,use_container_width=True,hide_index=True)
+    if not milk.empty:
+        st.subheader("Последние записи молока")
+        recentmilk=milk.sort_values("record_date",ascending=False).head(10).copy()
+        recentmilk["record_date"]=recentmilk["record_date"].dt.strftime("%Y-%m-%d")
+        recentmilk=recentmilk.rename(columns={"tag":"Номер","record_date":"Дата","morning":"Утро, л","evening":"Вечер, л","total":"Всего, л","notes":"Примечание"})
+        st.dataframe(recentmilk[[c for c in ["Номер","Дата","Утро, л","Вечер, л","Всего, л","Примечание"] if c in recentmilk.columns]],use_container_width=True,hide_index=True)
+
+elif page=="Паспорт животного":
     st.subheader("Индивидуальный паспорт")
     if animals.empty: st.info("Сначала добавьте животных или загрузите Excel.")
     else:
@@ -94,34 +158,3 @@ elif page=="Импорт Excel":
     st.write("Загрузите .xlsx, .xls или .csv. Система предложит сопоставить столбцы.")
     file=st.file_uploader("Выберите файл",type=["xlsx","xls","csv"])
     if file:
-        try:
-            df=pd.read_csv(file,dtype=str,keep_default_na=False) if file.name.lower().endswith(".csv") else pd.read_excel(file,dtype=str).fillna("")
-            st.write("Предварительный просмотр:",df.head(10)); cols=["—"]+list(df.columns)
-            tag_col=st.selectbox("Столбец с номером животного *",cols); owner_col=st.selectbox("Столбец ФИО сотрудников",cols); prof_col=st.selectbox("Столбец профессий",cols); breed_col=st.selectbox("Столбец породы",cols); sex_col=st.selectbox("Столбец пола",cols); birth_col=st.selectbox("Столбец даты рождения",cols); notes_col=st.selectbox("Столбец примечания",cols)
-            if st.button("Импортировать данные",type="primary"):
-                if tag_col=="—": st.error("Выберите столбец с номером животного.")
-                else:
-                    added=skipped=0
-                    for _,r in df.iterrows():
-                        tag=str(r[tag_col]).strip()
-                        if not tag: skipped+=1; continue
-                        val=lambda col: "" if col=="—" else str(r[col]).strip()
-                        try: save_animal({"tag":tag,"owner_name":val(owner_col),"profession":val(prof_col),"breed":val(breed_col),"sex":val(sex_col),"birth_date":val(birth_col),"notes":val(notes_col)}); added+=1
-                        except Exception: skipped+=1
-                    st.success(f"Импорт завершён! Сохранено/обновлено: {added}. Пропущено: {skipped}.")
-        except Exception as e: st.error(f"Не удалось прочитать файл: {e}")
-
-elif page=="Экспорт Excel":
-    st.subheader("📤 Экспорт в Excel")
-    st.write("Скачивайте реестр, журнал работ, молоко и сводный файл.")
-    sheets={"Реестр":animals,"Работы":works}
-    if not milk.empty:
-        exportmilk=milk.copy(); exportmilk["record_date"]=exportmilk["record_date"].dt.strftime("%Y-%m-%d"); sheets["Молоко"]=exportmilk
-    st.download_button("Скачать полный отчет Excel",excel_bytes(sheets),file_name="yakor_sk_report.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",type="primary")
-    st.download_button("Скачать реестр животных",excel_bytes({"Реестр":animals}),file_name="animals.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    st.download_button("Скачать журнал работ",excel_bytes({"Работы":works}),file_name="works.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    if not milk.empty:
-        exportmilk=milk.copy(); exportmilk["record_date"]=exportmilk["record_date"].dt.strftime("%Y-%m-%d")
-        st.download_button("Скачать журнал молока",excel_bytes({"Молоко":exportmilk}),file_name="milk.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-
-st.sidebar.markdown("---"); st.sidebar.caption("Облачная версия · Якорь СК")
