@@ -133,7 +133,8 @@ if not st.session_state.logged_in and not st.session_state.guest_mode:
                 st.session_state.logged_in=True
                 st.rerun()
             except Exception as e:
-                st.error("Не удалось войти. Проверьте логин и пароль.")
+                # Show a diagnostic message for troubleshooting authentication.
+                st.error(f"Ошибка авторизации: {type(e).__name__}: {e}")
         if st.button("Войти как гость",use_container_width=True):
             st.session_state.guest_mode=True
             st.rerun()
