@@ -1,5 +1,7 @@
 import streamlit as st
 import pandas as pd
+import json
+from datetime import datetime
 from datetime import date, timedelta
 from io import BytesIO
 from supabase import create_client
@@ -65,7 +67,38 @@ st.markdown("""<style>
 [data-testid="stMain"] [data-baseweb="calendar"] [aria-selected="true"] button {background:#173b5d!important;color:#ffffff!important;}
 [data-testid="stMain"] [data-baseweb="select"]>div {background:#ffffff!important;border-color:#c6d5e2!important;}
 [data-testid="stMain"] [data-baseweb="select"] input {color:#173b5d!important;-webkit-text-fill-color:#173b5d!important;}
-\n</style>""", unsafe_allow_html=True)
+\n
+/* V8 premium styling: consistent across every page */
+[data-testid="stMain"]{font-family:Inter,Segoe UI,Arial,sans-serif!important}
+[data-testid="stMain"] h1{font-size:2.05rem!important;font-weight:800!important;letter-spacing:-.025em!important;margin-bottom:.55rem!important}
+[data-testid="stMain"] h2{font-size:1.55rem!important;font-weight:780!important;letter-spacing:-.02em!important}
+[data-testid="stMain"] h3{font-size:1.18rem!important;font-weight:750!important}
+[data-testid="stMain"] hr{border-color:#dbe5ee!important;margin:1.2rem 0!important}
+[data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"]{border-radius:18px!important}
+[data-testid="stMain"] [data-testid="stHorizontalBlock"]{gap:1rem}
+[data-testid="stMain"] [data-testid="stTabs"] button{font-weight:700!important;color:#45637e!important}
+[data-testid="stMain"] [data-testid="stTabs"] button[aria-selected="true"]{color:#173b5d!important;border-bottom-color:#2c6b9e!important}
+[data-testid="stMain"] [data-testid="stExpander"]{border:1px solid #dbe5ee!important;border-radius:16px!important;background:#fff!important}
+[data-testid="stMain"] [data-testid="stExpander"] summary{font-weight:700!important;color:#244f78!important}
+[data-testid="stMain"] [data-testid="stDataFrame"]{background:#fff!important;border-radius:16px!important;border:1px solid #dbe5ee!important;box-shadow:0 4px 16px rgba(20,45,70,.04)!important}
+[data-testid="stMain"] [data-testid="stTable"]{border-radius:14px!important}
+[data-testid="stMain"] [data-testid="stForm"]{border:1px solid #dbe5ee!important;border-radius:20px!important;background:linear-gradient(180deg,#fff,#fbfdff)!important;box-shadow:0 8px 25px rgba(20,45,70,.055)!important}
+[data-testid="stMain"] [data-testid="stFileUploader"]{border:1px dashed #9db6ca!important;border-radius:18px!important;background:#f8fbfd!important;padding:8px!important}
+[data-testid="stMain"] [data-testid="stMetric"]{transition:transform .15s ease,box-shadow .15s ease;border-radius:18px!important}
+[data-testid="stMain"] [data-testid="stMetric"]:hover{transform:translateY(-2px);box-shadow:0 10px 25px rgba(20,45,70,.08)!important}
+[data-testid="stMain"] [data-testid="stPlotlyChart"], [data-testid="stMain"] [data-testid="stArrowVegaLiteChart"]{border:1px solid #e0e9f0!important;border-radius:18px!important;background:#fff!important;padding:8px!important}
+[data-testid="stMain"] [data-testid="stAlert"]{border-radius:16px!important}
+[data-testid="stMain"] [data-testid="stSelectbox"] label,[data-testid="stMain"] [data-testid="stTextInput"] label,[data-testid="stMain"] [data-testid="stDateInput"] label,[data-testid="stMain"] [data-testid="stNumberInput"] label,[data-testid="stMain"] [data-testid="stTextArea"] label{font-weight:700!important;color:#294a66!important}
+[data-testid="stMain"] [data-testid="stCheckbox"] label{color:#294a66!important}
+[data-testid="stMain"] [data-testid="stRadio"] label{color:#294a66!important}
+[data-testid="stMain"] [data-testid="stButton"] button,[data-testid="stMain"] [data-testid="stDownloadButton"] button,[data-testid="stMain"] [data-testid="stFormSubmitButton"] button{font-weight:750!important;transition:all .15s ease!important}
+[data-testid="stMain"] [data-testid="stButton"] button:hover,[data-testid="stMain"] [data-testid="stDownloadButton"] button:hover{transform:translateY(-1px)!important;box-shadow:0 5px 14px rgba(20,45,70,.12)!important}
+[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"]{gap:5px!important}
+[data-testid="stSidebar"] [data-testid="stRadio"] label{border:1px solid transparent!important;transition:background .15s ease!important}
+[data-testid="stSidebar"] [data-testid="stRadio"] label:hover{border-color:rgba(255,255,255,.16)!important}
+[data-testid="stSidebar"] [data-testid="stMarkdown"] h1,[data-testid="stSidebar"] [data-testid="stMarkdown"] h2{color:#fff!important}
+@media(max-width:800px){.block-container{padding-left:1rem!important;padding-right:1rem!important}.hero-card,.home-banner{padding:25px!important;min-height:200px!important}.hero-card h1,.home-banner h2{font-size:2rem!important}[data-testid="stMain"] h1{font-size:1.65rem!important}}
+</style>""", unsafe_allow_html=True)
 
 def make_client():
     return create_client(st.secrets["supabase"]["url"], st.secrets["supabase"]["key"])
@@ -146,15 +179,26 @@ if st.sidebar.button("Выйти"):
 def fetch(table):
     return sb.table(table).select("*").execute().data
 
+def log_event(action, details, animal_tag=None):
+    # Audit trail insertion is intentionally non-blocking so a log failure does not interrupt data entry.
+    try:
+        sb.table("audit_events").insert({"actor":employee_name or ("Гость" if role=="guest" else "Пользователь"),
+            "role":role,"action":action,"details":str(details)[:2000],"animal_tag":str(animal_tag) if animal_tag else None}).execute()
+    except Exception:
+        pass
+
 def save_animal(data):
     sb.table("animals").upsert(data,on_conflict="tag").execute()
+    log_event("Создание/обновление паспорта", f"Паспорт животного №{data.get('tag')}", data.get('tag'))
 
 def save_work_for_tags(tags,payload):
     sb.table("works").insert([{"tag":t,**payload} for t in tags]).execute()
+    for t in tags: log_event("Добавлена работа", f"{payload.get('work_type')} · {payload.get('description','')}", t)
 
 def save_milk(tag,record_date,morning,evening,notes):
     payload={"tag":tag,"record_date":str(record_date),"morning":float(morning),"evening":float(evening),"notes":notes}
     sb.table("milk_records").upsert(payload,on_conflict="tag,record_date").execute()
+    log_event("Запись молока", f"{record_date}: утро {morning} л, вечер {evening} л", tag)
 
 def excel_bytes(sheets):
     buf=BytesIO()
@@ -234,14 +278,14 @@ if role=="worker":
 
 # Общие показатели — выводятся в полноценном блоке главной страницы.
 milk_total=float(milk["total"].sum()) if not milk.empty else 0
-pages=["Главная / Реестр","Паспорт животного","Добавить животное","Добавить работу","Учет молока","Аналитика","Импорт Excel","Экспорт Excel"]
+pages=["Главная / Реестр","AI-поиск","Сравнение","Журнал событий","Паспорт животного","Добавить животное","Добавить работу","Учет молока","Аналитика","Импорт Excel","Экспорт Excel"]
 if role=="worker":
     if worker_kind == "care":
-        pages=["Главная / Реестр","Паспорт животного","Добавить работу"]
+        pages=["Главная / Реестр","AI-поиск","Сравнение","Журнал событий","Паспорт животного","Добавить работу"]
     elif worker_kind == "milker":
-        pages=["Главная / Реестр","Паспорт животного","Учет молока"]
+        pages=["Главная / Реестр","AI-поиск","Сравнение","Журнал событий","Паспорт животного","Учет молока"]
     else:
-        pages=["Главная / Реестр","Паспорт животного"]
+        pages=["Главная / Реестр","AI-поиск","Сравнение","Журнал событий","Паспорт животного"]
 page=st.sidebar.radio("Навигация",pages)
 tags_list=animals.tag.astype(str).tolist() if not animals.empty else []
 
@@ -305,6 +349,101 @@ if page=="Главная / Реестр":
         recentmilk["record_date"]=recentmilk["record_date"].dt.strftime("%Y-%m-%d")
         recentmilk=recentmilk.rename(columns={"tag":"Номер","record_date":"Дата","morning":"Утро, л","evening":"Вечер, л","total":"Всего, л","notes":"Примечание"})
         st.dataframe(recentmilk[[c for c in ["Номер","Дата","Утро, л","Вечер, л","Всего, л","Примечание"] if c in recentmilk.columns]],use_container_width=True,hide_index=True)
+
+elif page=="Сравнение":
+    st.subheader("Сравнение продуктивности")
+    if milk.empty:
+        st.info("Для сравнения нужны записи молока.")
+    else:
+        compare_mode=st.radio("Тип сравнения",["Два животных","Два периода одного животного"],horizontal=True)
+        if compare_mode=="Два животных":
+            if len(tags_list)<2: st.info("Нужно минимум два животных в реестре.")
+            else:
+                t1,t2=st.columns(2)
+                tag1=t1.selectbox("Животное A",tags_list,key="compare_a")
+                tag2=t2.selectbox("Животное B",[t for t in tags_list if t!=tag1],key="compare_b")
+                start=st.date_input("Начало периода",date.today()-timedelta(days=30),key="compare_anim_start")
+                end=st.date_input("Конец периода",date.today(),key="compare_anim_end")
+                subset=milk[(milk.record_date.dt.date>=start)&(milk.record_date.dt.date<=end)]
+                data=[]
+                for tag in [tag1,tag2]:
+                    df=subset[subset.tag.astype(str)==str(tag)]
+                    data.append({"Животное":tag,"Всего, л":float(df.total.sum()),"Средний удой/запись, л":float(df.total.mean()) if not df.empty else 0,"Дней с записью":int(df.record_date.nunique()) if not df.empty else 0,"Записей":len(df)})
+                comp=pd.DataFrame(data)
+                st.dataframe(comp,use_container_width=True,hide_index=True)
+                st.bar_chart(comp.set_index("Животное")["Всего, л"])
+                if not subset.empty: st.line_chart(subset[subset.tag.astype(str).isin([str(tag1),str(tag2)])].pivot_table(index="record_date",columns="tag",values="total",aggfunc="sum").fillna(0))
+        else:
+            tag=st.selectbox("Животное",tags_list,key="compare_period_tag")
+            c1,c2=st.columns(2)
+            start1=c1.date_input("Начало периода A",date.today()-timedelta(days=60),key="period_a_start")
+            end1=c1.date_input("Конец периода A",date.today()-timedelta(days=31),key="period_a_end")
+            start2=c2.date_input("Начало периода B",date.today()-timedelta(days=30),key="period_b_start")
+            end2=c2.date_input("Конец периода B",date.today(),key="period_b_end")
+            one=milk[milk.tag.astype(str)==str(tag)].copy()
+            a=one[(one.record_date.dt.date>=start1)& (one.record_date.dt.date<=end1)]
+            b=one[(one.record_date.dt.date>=start2)& (one.record_date.dt.date<=end2)]
+            def period_stats(df,label): return {"Период":label,"Удой, л":float(df.total.sum()),"Средний удой/день записи, л":float(df.total.mean()) if not df.empty else 0,"Дней с записью":int(df.record_date.nunique()) if not df.empty else 0,"Записей":len(df)}
+            comp=pd.DataFrame([period_stats(a,"A"),period_stats(b,"B")]); st.dataframe(comp,use_container_width=True,hide_index=True)
+            st.bar_chart(comp.set_index("Период")["Удой, л"])
+            if not a.empty or not b.empty: st.metric("Изменение общего удоя",f"{(float(b.total.sum())-float(a.total.sum())):+,.2f} л")
+
+elif page=="Журнал событий":
+    st.subheader("Журнал событий системы")
+    st.caption("История зарегистрированных действий. Доступные записи ограничены вашей ролью и назначенными животными.")
+    try:
+        events=pd.DataFrame(fetch("audit_events"))
+        if events.empty: st.info("Журнал пока пуст. После настройки таблицы здесь будут фиксироваться события.")
+        else:
+            if role=="worker":
+                events=events[events.animal_tag.astype(str).isin(tags_list)] if "animal_tag" in events.columns else events.iloc[0:0]
+            if "created_at" in events.columns: events=events.sort_values("created_at",ascending=False)
+            q=st.text_input("Фильтр журнала",placeholder="Номер животного, действие или сотрудник")
+            if q and not events.empty: events=events[events.astype(str).apply(lambda col:col.str.contains(q,case=False,na=False)).any(axis=1)]
+            st.dataframe(events,use_container_width=True,hide_index=True)
+            if role in ["manager","vet"]: st.download_button("Экспорт журнала событий",excel_bytes({"События":events}),file_name="yakor_audit_events.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    except Exception as e: st.warning("Таблица audit_events еще не создана в Supabase. Выполните SQL-инструкцию из отдельного файла.")
+
+elif page=="AI-поиск":
+    st.subheader("AI-поиск по хозяйству")
+    st.write("Запросы обычным языком: например, «покажи животных с наибольшим удоем за месяц», «найди корову 105», «какие записи молока были вчера».")
+    query=st.text_input("Что вы хотите найти?",placeholder="Напишите запрос...")
+    if st.button("Найти",type="primary",disabled=not query.strip()):
+        try:
+            from openai import OpenAI
+            api_key=st.secrets.get("openai",{}).get("api_key") or st.secrets.get("OPENAI_API_KEY")
+            if not api_key: st.error("Добавьте OpenAI API key в Streamlit Secrets.")
+            else:
+                # Send only the role-filtered data currently available to this session.
+                context={"animals":animals.fillna("").to_dict("records"),"works":works.fillna("").to_dict("records"),"milk":milk.fillna("").to_dict("records")}
+                context_text=json.dumps(context,ensure_ascii=False,default=str)[:45000]
+                client=OpenAI(api_key=api_key)
+                instructions="Ты помощник поиска в системе учета КРС. По данным JSON и запросу пользователя верни строго JSON: summary (краткое объяснение), tags (список строк бирок, относящихся к ответу), datasets (массив из animals/works/milk), date_from (YYYY-MM-DD или пусто), date_to (YYYY-MM-DD или пусто), work_types (список), employee_terms (список). Не придумывай данные, используй только контекст. Если запрос неясен, tags пустой список и объясни в summary."
+                response=client.chat.completions.create(model="gpt-4o-mini",temperature=0,response_format={"type":"json_object"},messages=[{"role":"system","content":instructions},{"role":"user","content":"Запрос: "+query+"\nКонтекст данных: "+context_text}])
+                parsed=json.loads(response.choices[0].message.content)
+                st.markdown("#### Ответ")
+                st.write(parsed.get("summary",""))
+                selected_tags=[str(t) for t in parsed.get("tags",[])]
+                datasets=parsed.get("datasets",["animals","works","milk"])
+                date_from=parsed.get("date_from") or None; date_to=parsed.get("date_to") or None
+                for dataset_name,df in [("animals",animals),("works",works),("milk",milk)]:
+                    if dataset_name not in datasets or df.empty: continue
+                    result=df.copy()
+                    if selected_tags and "tag" in result.columns: result=result[result.tag.astype(str).isin(selected_tags)]
+                    if date_from or date_to:
+                        date_col="work_date" if dataset_name=="works" else "record_date" if dataset_name=="milk" else None
+                        if date_col and date_col in result.columns:
+                            d=pd.to_datetime(result[date_col],errors="coerce")
+                            if date_from: result=result[d>=pd.to_datetime(date_from)]
+                            d=pd.to_datetime(result[date_col],errors="coerce")
+                            if date_to: result=result[d<=pd.to_datetime(date_to)]
+                    if dataset_name=="works" and parsed.get("work_types") and "work_type" in result.columns: result=result[result.work_type.astype(str).isin(parsed.get("work_types",[]))]
+                    if dataset_name=="milk" and "total" in result.columns: result=result.sort_values("record_date",ascending=False)
+                    st.markdown({"animals":"#### Найденные животные","works":"#### Найденные работы","milk":"#### Найденные записи молока"}[dataset_name])
+                    st.dataframe(result,use_container_width=True,hide_index=True)
+                if not selected_tags and not parsed.get("date_from") and not parsed.get("date_to"):
+                    st.caption("ИИ не выделил конкретные фильтры. Проверьте пояснение и уточните запрос.")
+        except Exception as e: st.error(f"AI-поиск не выполнен: {e}")
 
 elif page=="Паспорт животного":
     st.subheader("Индивидуальный паспорт")
