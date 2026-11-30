@@ -411,40 +411,68 @@ elif page=="AI-поиск":
     query=st.text_input("Что вы хотите найти?",placeholder="Напишите запрос...")
     if st.button("Найти",type="primary",disabled=not query.strip()):
         try:
-            from openai import OpenAI
-            api_key=st.secrets.get("openai",{}).get("api_key") or st.secrets.get("OPENAI_API_KEY")
-            if not api_key: st.error("Добавьте OpenAI API key в Streamlit Secrets.")
+            from google import genai
+            api_key=st.secrets.get("gemini",{}).get("api_key")
+            if not api_key:
+                st.error("Добавьте Gemini API key в Streamlit Secrets в секцию [gemini].")
             else:
-                # Send only the role-filtered data currently available to this session.
-                context={"animals":animals.fillna("").to_dict("records"),"works":works.fillna("").to_dict("records"),"milk":milk.fillna("").to_dict("records")}
+                # Передаем только данные, уже доступные текущему пользователю после фильтрации ролей.
+                context={
+                    "animals":animals.fillna("").to_dict("records"),
+                    "works":works.fillna("").to_dict("records"),
+                    "milk":milk.fillna("").to_dict("records")
+                }
                 context_text=json.dumps(context,ensure_ascii=False,default=str)[:45000]
-                client=OpenAI(api_key=api_key)
-                instructions="Ты помощник поиска в системе учета КРС. По данным JSON и запросу пользователя верни строго JSON: summary (краткое объяснение), tags (список строк бирок, относящихся к ответу), datasets (массив из animals/works/milk), date_from (YYYY-MM-DD или пусто), date_to (YYYY-MM-DD или пусто), work_types (список), employee_terms (список). Не придумывай данные, используй только контекст. Если запрос неясен, tags пустой список и объясни в summary."
-                response=client.chat.completions.create(model="gpt-4o-mini",temperature=0,response_format={"type":"json_object"},messages=[{"role":"system","content":instructions},{"role":"user","content":"Запрос: "+query+"\nКонтекст данных: "+context_text}])
-                parsed=json.loads(response.choices[0].message.content)
+                instructions=("Ты помощник поиска в системе учета КРС. Используй только переданные данные. "
+                    "Верни строго JSON с полями: summary (краткое объяснение), tags (список строк бирок), "
+                    "datasets (массив из animals, works, milk), date_from (YYYY-MM-DD или пусто), "
+                    "date_to (YYYY-MM-DD или пусто), work_types (список точных типов работ), "
+                    "employee_terms (список строк сотрудников). Не придумывай факты. "
+                    "Если запрос неясен, tags должен быть пустым списком и объясни это в summary. "
+                    "Если нужны все данные без фильтра по биркам, tags оставь пустым.")
+                client=genai.Client(api_key=api_key)
+                prompt=instructions+"\n\nЗапрос пользователя: "+query+"\n\nКонтекст данных: "+context_text
+                response=client.models.generate_content(
+                    model="gemini-2.5-flash",
+                    contents=prompt,
+                    config={"response_mime_type":"application/json","temperature":0}
+                )
+                parsed=json.loads(response.text)
                 st.markdown("#### Ответ")
-                st.write(parsed.get("summary",""))
-                selected_tags=[str(t) for t in parsed.get("tags",[])]
-                datasets=parsed.get("datasets",["animals","works","milk"])
-                date_from=parsed.get("date_from") or None; date_to=parsed.get("date_to") or None
+                st.write(parsed.get("summary", ""))
+                selected_tags=[str(t) for t in parsed.get("tags", [])]
+                datasets=parsed.get("datasets", ["animals", "works", "milk"])
+                date_from=parsed.get("date_from") or None
+                date_to=parsed.get("date_to") or None
                 for dataset_name,df in [("animals",animals),("works",works),("milk",milk)]:
-                    if dataset_name not in datasets or df.empty: continue
+                    if dataset_name not in datasets or df.empty:
+                        continue
                     result=df.copy()
-                    if selected_tags and "tag" in result.columns: result=result[result.tag.astype(str).isin(selected_tags)]
+                    if selected_tags and "tag" in result.columns:
+                        result=result[result.tag.astype(str).isin(selected_tags)]
                     if date_from or date_to:
                         date_col="work_date" if dataset_name=="works" else "record_date" if dataset_name=="milk" else None
                         if date_col and date_col in result.columns:
                             d=pd.to_datetime(result[date_col],errors="coerce")
-                            if date_from: result=result[d>=pd.to_datetime(date_from)]
+                            if date_from:
+                                result=result[d>=pd.to_datetime(date_from)]
                             d=pd.to_datetime(result[date_col],errors="coerce")
-                            if date_to: result=result[d<=pd.to_datetime(date_to)]
-                    if dataset_name=="works" and parsed.get("work_types") and "work_type" in result.columns: result=result[result.work_type.astype(str).isin(parsed.get("work_types",[]))]
-                    if dataset_name=="milk" and "total" in result.columns: result=result.sort_values("record_date",ascending=False)
-                    st.markdown({"animals":"#### Найденные животные","works":"#### Найденные работы","milk":"#### Найденные записи молока"}[dataset_name])
+                            if date_to:
+                                result=result[d<=pd.to_datetime(date_to)]
+                    if dataset_name=="works" and parsed.get("work_types") and "work_type" in result.columns:
+                        result=result[result.work_type.astype(str).isin(parsed.get("work_types", []))]
+                    if dataset_name=="works" and parsed.get("employee_terms") and "employee" in result.columns:
+                        terms=[str(x).lower() for x in parsed.get("employee_terms", [])]
+                        result=result[result.employee.astype(str).str.lower().apply(lambda x:any(term in x for term in terms))]
+                    if dataset_name=="milk" and "record_date" in result.columns:
+                        result=result.sort_values("record_date",ascending=False)
+                    headings={"animals":"#### Найденные животные","works":"#### Найденные работы","milk":"#### Найденные записи молока"}
+                    st.markdown(headings[dataset_name])
                     st.dataframe(result,use_container_width=True,hide_index=True)
-                if not selected_tags and not parsed.get("date_from") and not parsed.get("date_to"):
-                    st.caption("ИИ не выделил конкретные фильтры. Проверьте пояснение и уточните запрос.")
-        except Exception as e: st.error(f"AI-поиск не выполнен: {e}")
+                if not selected_tags and not date_from and not date_to:
+                    st.caption("ИИ не выделил конкретные фильтры по биркам или датам. Результаты показаны по выбранным таблицам.")
+        except Exception as e:
+            st.error(f"AI-поиск не выполнен: {e}")
 
 elif page=="Паспорт животного":
     st.subheader("Индивидуальный паспорт")
