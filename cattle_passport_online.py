@@ -433,7 +433,7 @@ elif page=="AI-поиск":
                 client=genai.Client(api_key=api_key)
                 prompt=instructions+"\n\nЗапрос пользователя: "+query+"\n\nКонтекст данных: "+context_text
                 response=client.models.generate_content(
-                    model="gemini-2.5-flash",
+                    model="gemini-3.8-flash",
                     contents=prompt,
                     config={"response_mime_type":"application/json","temperature":0}
                 )
