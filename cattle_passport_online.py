@@ -98,38 +98,6 @@ st.markdown("""<style>
 [data-testid="stSidebar"] [data-testid="stRadio"] label:hover{border-color:rgba(255,255,255,.16)!important}
 [data-testid="stSidebar"] [data-testid="stMarkdown"] h1,[data-testid="stSidebar"] [data-testid="stMarkdown"] h2{color:#fff!important}
 @media(max-width:800px){.block-container{padding-left:1rem!important;padding-right:1rem!important}.hero-card,.home-banner{padding:25px!important;min-height:200px!important}.hero-card h1,.home-banner h2{font-size:2rem!important}[data-testid="stMain"] h1{font-size:1.65rem!important}}
-/* Premium visual refinement */
-.block-container{max-width:1560px!important;padding-top:1.1rem!important}
-[data-testid="stMain"] h1{font-size:2.15rem!important;font-weight:800!important;letter-spacing:-.035em!important}
-[data-testid="stMain"] h2{font-size:1.55rem!important;font-weight:750!important;letter-spacing:-.02em!important}
-[data-testid="stMain"] h3{font-size:1.15rem!important;font-weight:750!important}
-[data-testid="stMain"] [data-testid="stVerticalBlock"]{gap:1rem!important}
-[data-testid="stSidebar"]{box-shadow:5px 0 25px rgba(13,35,54,.08)!important}
-[data-testid="stSidebar"] [data-testid="stRadio"] label{margin:2px 0!important;padding:10px 12px!important;border-radius:12px!important;font-weight:650!important}
-[data-testid="stSidebar"] [data-testid="stRadio"] label[data-checked="true"]{background:rgba(255,255,255,.16)!important;border-color:rgba(255,255,255,.2)!important}
-[data-testid="stMain"] [data-testid="stButton"] button,[data-testid="stMain"] [data-testid="stDownloadButton"] button{min-height:2.65rem!important;padding:0 1.1rem!important}
-[data-testid="stMain"] [data-testid="stForm"]{padding:24px!important}
-[data-testid="stMain"] [data-testid="stDataFrame"]{box-shadow:0 8px 24px rgba(20,45,70,.035)!important}
-[data-testid="stMain"] [data-testid="stExpander"]{border:1px solid #dbe5ee!important;border-radius:14px!important;background:#fff!important}
-[data-testid="stMain"] [data-testid="stTabs"] button{font-weight:700!important}
-[data-testid="stMain"] [data-testid="stAlert"]{border:1px solid #dbe5ee!important;box-shadow:0 3px 12px rgba(20,45,70,.03)!important}
-[data-testid="stMain"] [data-testid="stFileUploader"] section{border-radius:14px!important}
-[data-testid="stMain"] hr{border-color:#dbe5ee!important}
-.kpi-card{background:linear-gradient(145deg,#fff,#f8fbfd)!important;border:1px solid #dbe5ee!important;border-radius:22px!important;padding:22px 24px!important;box-shadow:0 8px 25px rgba(20,45,70,.05)!important;min-height:145px!important;transition:all .2s ease!important}
-.kpi-card:hover{transform:translateY(-3px)!important;box-shadow:0 14px 30px rgba(20,45,70,.09)!important}
-.kpi-icon{width:42px!important;height:42px!important;border-radius:14px!important;background:#eaf2f8!important;display:flex!important;align-items:center!important;justify-content:center!important;font-size:1.25rem!important;margin-bottom:12px!important}
-.kpi-label{font-size:.76rem!important;letter-spacing:.075em!important;font-weight:750!important;color:#71869a!important}
-.kpi-value{font-size:2rem!important;font-weight:850!important;color:#173b5d!important;letter-spacing:-.04em!important}
-.dashboard-panel{border:1px solid #dbe5ee!important;border-radius:22px!important;padding:22px!important;background:linear-gradient(145deg,#fff,#f9fcfe)!important;box-shadow:0 8px 25px rgba(20,45,70,.045)!important}
-.panel-title{font-size:1.05rem!important;font-weight:800!important;color:#173b5d!important;margin:10px 0 14px!important}
-.home-banner{border-radius:24px!important;overflow:hidden!important;padding:34px!important;min-height:230px!important;box-shadow:0 14px 35px rgba(12,39,60,.12)!important}
-.home-banner h2{font-size:2.45rem!important;font-weight:850!important;letter-spacing:-.04em!important;color:#fff!important}
-.home-banner p{font-size:1.05rem!important;color:rgba(255,255,255,.88)!important}
-.hero-card{border-radius:24px!important;overflow:hidden!important}
-.location-chip{display:inline-block!important;padding:7px 12px!important;border-radius:999px!important;background:#eaf2f8!important;color:#244f78!important;font-weight:700!important;font-size:.85rem!important}
-[data-testid="stMain"] [data-baseweb="select"]>div{border-radius:12px!important}
-[data-testid="stMain"] input,[data-testid="stMain"] textarea{border-radius:12px!important}
-@media(max-width:800px){.kpi-card{padding:16px!important;min-height:unset!important}.kpi-value{font-size:1.5rem!important}.home-banner h2{font-size:1.8rem!important}}
 </style>""", unsafe_allow_html=True)
 
 def make_client():
@@ -212,26 +180,15 @@ if st.sidebar.button("Выйти"):
 def fetch(table):
     return sb.table(table).select("*").execute().data
 
-def log_event(action, details, animal_tag=None):
-    # Audit trail insertion is intentionally non-blocking so a log failure does not interrupt data entry.
-    try:
-        sb.table("audit_events").insert({"actor":employee_name or ("Гость" if role=="guest" else "Пользователь"),
-            "role":role,"action":action,"details":str(details)[:2000],"animal_tag":str(animal_tag) if animal_tag else None}).execute()
-    except Exception:
-        pass
-
 def save_animal(data):
     sb.table("animals").upsert(data,on_conflict="tag").execute()
-    log_event("Создание/обновление паспорта", f"Паспорт животного №{data.get('tag')}", data.get('tag'))
 
 def save_work_for_tags(tags,payload):
     sb.table("works").insert([{"tag":t,**payload} for t in tags]).execute()
-    for t in tags: log_event("Добавлена работа", f"{payload.get('work_type')} · {payload.get('description','')}", t)
 
 def save_milk(tag,record_date,morning,evening,notes):
     payload={"tag":tag,"record_date":str(record_date),"morning":float(morning),"evening":float(evening),"notes":notes}
     sb.table("milk_records").upsert(payload,on_conflict="tag,record_date").execute()
-    log_event("Запись молока", f"{record_date}: утро {morning} л, вечер {evening} л", tag)
 
 def excel_bytes(sheets):
     buf=BytesIO()
@@ -311,14 +268,14 @@ if role=="worker":
 
 # Общие показатели — выводятся в полноценном блоке главной страницы.
 milk_total=float(milk["total"].sum()) if not milk.empty else 0
-pages=["Главная / Реестр","AI-поиск","Сравнение","Журнал событий","Паспорт животного","Добавить животное","Добавить работу","Учет молока","Аналитика","Импорт Excel","Экспорт Excel"]
+pages=["Главная / Реестр","AI-поиск","Сравнение","Паспорт животного","Добавить животное","Добавить работу","Учет молока","Аналитика","Импорт Excel","Экспорт Excel"]
 if role=="worker":
     if worker_kind == "care":
-        pages=["Главная / Реестр","AI-поиск","Сравнение","Журнал событий","Паспорт животного","Добавить работу"]
+        pages=["Главная / Реестр","AI-поиск","Сравнение","Паспорт животного","Добавить работу"]
     elif worker_kind == "milker":
-        pages=["Главная / Реестр","AI-поиск","Сравнение","Журнал событий","Паспорт животного","Учет молока"]
+        pages=["Главная / Реестр","AI-поиск","Сравнение","Паспорт животного","Учет молока"]
     else:
-        pages=["Главная / Реестр","AI-поиск","Сравнение","Журнал событий","Паспорт животного"]
+        pages=["Главная / Реестр","AI-поиск","Сравнение","Паспорт животного"]
 page=st.sidebar.radio("Навигация",pages)
 tags_list=animals.tag.astype(str).tolist() if not animals.empty else []
 
@@ -420,22 +377,6 @@ elif page=="Сравнение":
             comp=pd.DataFrame([period_stats(a,"A"),period_stats(b,"B")]); st.dataframe(comp,use_container_width=True,hide_index=True)
             st.bar_chart(comp.set_index("Период")["Удой, л"])
             if not a.empty or not b.empty: st.metric("Изменение общего удоя",f"{(float(b.total.sum())-float(a.total.sum())):+,.2f} л")
-
-elif page=="Журнал событий":
-    st.subheader("Журнал событий системы")
-    st.caption("История зарегистрированных действий. Доступные записи ограничены вашей ролью и назначенными животными.")
-    try:
-        events=pd.DataFrame(fetch("audit_events"))
-        if events.empty: st.info("Журнал пока пуст. После настройки таблицы здесь будут фиксироваться события.")
-        else:
-            if role=="worker":
-                events=events[events.animal_tag.astype(str).isin(tags_list)] if "animal_tag" in events.columns else events.iloc[0:0]
-            if "created_at" in events.columns: events=events.sort_values("created_at",ascending=False)
-            q=st.text_input("Фильтр журнала",placeholder="Номер животного, действие или сотрудник")
-            if q and not events.empty: events=events[events.astype(str).apply(lambda col:col.str.contains(q,case=False,na=False)).any(axis=1)]
-            st.dataframe(events,use_container_width=True,hide_index=True)
-            if role in ["manager","vet"]: st.download_button("Экспорт журнала событий",excel_bytes({"События":events}),file_name="yakor_audit_events.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    except Exception as e: st.warning("Таблица audit_events еще не создана в Supabase. Выполните SQL-инструкцию из отдельного файла.")
 
 elif page=="AI-поиск":
     st.subheader("AI-поиск по хозяйству")
