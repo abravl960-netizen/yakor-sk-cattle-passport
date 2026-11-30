@@ -98,6 +98,38 @@ st.markdown("""<style>
 [data-testid="stSidebar"] [data-testid="stRadio"] label:hover{border-color:rgba(255,255,255,.16)!important}
 [data-testid="stSidebar"] [data-testid="stMarkdown"] h1,[data-testid="stSidebar"] [data-testid="stMarkdown"] h2{color:#fff!important}
 @media(max-width:800px){.block-container{padding-left:1rem!important;padding-right:1rem!important}.hero-card,.home-banner{padding:25px!important;min-height:200px!important}.hero-card h1,.home-banner h2{font-size:2rem!important}[data-testid="stMain"] h1{font-size:1.65rem!important}}
+/* Premium visual refinement */
+.block-container{max-width:1560px!important;padding-top:1.1rem!important}
+[data-testid="stMain"] h1{font-size:2.15rem!important;font-weight:800!important;letter-spacing:-.035em!important}
+[data-testid="stMain"] h2{font-size:1.55rem!important;font-weight:750!important;letter-spacing:-.02em!important}
+[data-testid="stMain"] h3{font-size:1.15rem!important;font-weight:750!important}
+[data-testid="stMain"] [data-testid="stVerticalBlock"]{gap:1rem!important}
+[data-testid="stSidebar"]{box-shadow:5px 0 25px rgba(13,35,54,.08)!important}
+[data-testid="stSidebar"] [data-testid="stRadio"] label{margin:2px 0!important;padding:10px 12px!important;border-radius:12px!important;font-weight:650!important}
+[data-testid="stSidebar"] [data-testid="stRadio"] label[data-checked="true"]{background:rgba(255,255,255,.16)!important;border-color:rgba(255,255,255,.2)!important}
+[data-testid="stMain"] [data-testid="stButton"] button,[data-testid="stMain"] [data-testid="stDownloadButton"] button{min-height:2.65rem!important;padding:0 1.1rem!important}
+[data-testid="stMain"] [data-testid="stForm"]{padding:24px!important}
+[data-testid="stMain"] [data-testid="stDataFrame"]{box-shadow:0 8px 24px rgba(20,45,70,.035)!important}
+[data-testid="stMain"] [data-testid="stExpander"]{border:1px solid #dbe5ee!important;border-radius:14px!important;background:#fff!important}
+[data-testid="stMain"] [data-testid="stTabs"] button{font-weight:700!important}
+[data-testid="stMain"] [data-testid="stAlert"]{border:1px solid #dbe5ee!important;box-shadow:0 3px 12px rgba(20,45,70,.03)!important}
+[data-testid="stMain"] [data-testid="stFileUploader"] section{border-radius:14px!important}
+[data-testid="stMain"] hr{border-color:#dbe5ee!important}
+.kpi-card{background:linear-gradient(145deg,#fff,#f8fbfd)!important;border:1px solid #dbe5ee!important;border-radius:22px!important;padding:22px 24px!important;box-shadow:0 8px 25px rgba(20,45,70,.05)!important;min-height:145px!important;transition:all .2s ease!important}
+.kpi-card:hover{transform:translateY(-3px)!important;box-shadow:0 14px 30px rgba(20,45,70,.09)!important}
+.kpi-icon{width:42px!important;height:42px!important;border-radius:14px!important;background:#eaf2f8!important;display:flex!important;align-items:center!important;justify-content:center!important;font-size:1.25rem!important;margin-bottom:12px!important}
+.kpi-label{font-size:.76rem!important;letter-spacing:.075em!important;font-weight:750!important;color:#71869a!important}
+.kpi-value{font-size:2rem!important;font-weight:850!important;color:#173b5d!important;letter-spacing:-.04em!important}
+.dashboard-panel{border:1px solid #dbe5ee!important;border-radius:22px!important;padding:22px!important;background:linear-gradient(145deg,#fff,#f9fcfe)!important;box-shadow:0 8px 25px rgba(20,45,70,.045)!important}
+.panel-title{font-size:1.05rem!important;font-weight:800!important;color:#173b5d!important;margin:10px 0 14px!important}
+.home-banner{border-radius:24px!important;overflow:hidden!important;padding:34px!important;min-height:230px!important;box-shadow:0 14px 35px rgba(12,39,60,.12)!important}
+.home-banner h2{font-size:2.45rem!important;font-weight:850!important;letter-spacing:-.04em!important;color:#fff!important}
+.home-banner p{font-size:1.05rem!important;color:rgba(255,255,255,.88)!important}
+.hero-card{border-radius:24px!important;overflow:hidden!important}
+.location-chip{display:inline-block!important;padding:7px 12px!important;border-radius:999px!important;background:#eaf2f8!important;color:#244f78!important;font-weight:700!important;font-size:.85rem!important}
+[data-testid="stMain"] [data-baseweb="select"]>div{border-radius:12px!important}
+[data-testid="stMain"] input,[data-testid="stMain"] textarea{border-radius:12px!important}
+@media(max-width:800px){.kpi-card{padding:16px!important;min-height:unset!important}.kpi-value{font-size:1.5rem!important}.home-banner h2{font-size:1.8rem!important}}
 </style>""", unsafe_allow_html=True)
 
 def make_client():
